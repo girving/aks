@@ -2,212 +2,49 @@ module
 /-
   # General Halver for Arbitrary Sizes
 
-  Builds a halver network for any target size `m ≥ 1` via:
-  1. Pick `n = max(3, √(Q₀·m) + 1)` so that `mgg n` has `n² ≥ m` vertices
-  2. Apply iterated graph squaring to shrink spectral gap below `ε`
-  3. Use the König quotient halver (`konigQuotientHalver`) to project to `m` wires
+  Builds a `HalverFamily ε` for any `ε > 0` with **zero graph squarings**:
 
-  The MGG graph `mgg n` is 8-regular on `n²` vertices with spectral gap
-  ≤ `5√2/8 < 89/100`. The side length `n` is chosen so that `n²/m ≥ Q₀`,
-  which (via `sufficient_epsCond`) ensures the algebraic condition `hε_cond`
-  holds.
+  1. **Base MGG quotient halver (`mggBaseNet`):** Apply `konigQuotientHalver`
+     directly to the unsquared degree-8 Margulis–Gabber–Galil graph `mgg n`
+     (`Q₀ = 50`, spectral gap `≤ 5√2 / 8`), yielding a `(48 / 100)`-halver
+     of uniform depth `≤ 880`.
+  2. **Three-shot coarse-to-fine brickwork (`mggCoreNet`):** Compose three
+     `brickNet` stages (`AKS/Halver/Brickwork.lean`) certified by `decide +kernel`
+     through the 1-trace ratio simulator `evalU`:
+     - Shot 1 (`[1, 12, 20, 32, 52, 84]`): `48/100 → 3279/10000`, depth `≤ 176,880`
+     - Shot 2 (`[1, 4, 6, 8, 12, 18, 28]`): `3279/10000 → 327/10000`, depth `≤ 13,619,760`
+     - Shot 3 (`[1, 2, 2, 4, 4, 4, 4]`): `327/10000 → 60/100000`, depth `≤ 286,014,960`
+  3. **Arbitrary `ε > 0` and exact-divisibility wrapper (`halvers`):** For
+     `ε < 1 / 800`, iterate the analytical 4-block step `brickHalf_isEpsilonHalver`
+     `3 * k` times (`(3 / 4)^3 = 27 / 64 < 1 / 2`), then lift from `B`-divisible
+     half-sizes to all `m : ℕ` via `wrapExact` (`AKS/Halver/Amplify.lean`), giving
+     depth `3 × 286,014,960 = 858,044,880` at `ε = 1 / 800`.
 
   Key results:
-  - `mggHalverNet`: halver at `2 * m` wires for any `m ≥ 1`
-  - `mggHalverNet_isEpsilonHalver`: the halver property (proved)
-  - `mggHalverNet_depth_le`: m-independent depth bound (proved)
-  - `halvers`: concrete entry point, fully proved
+  - `mggHalverNet`: unsquared MGG quotient halver at `2 * m` wires for any `m ≥ 1`
+  - `mggHalverNet_isEpsilonHalver`: the halver property (degree 8, zero squaring)
+  - `mggHalverNet_depth_le`: m-independent depth bound `8 * (2 * Q0 + 10)`
+  - `halvers`: concrete entry point for arbitrary `ε > 0`
+  - `halverDepth`, `halverDepth_antitone`: depth bound and antitonicity in `ε`
 -/
 
 public import AKS.Halver.Quotient
 public import AKS.Halver.Empty
+public import AKS.Halver.Amplify
 public import AKS.MGG.Spectral
-public import AKS.Graph.Square
 public import AKS.Misc.Log
 
 @[expose] public section
 
 
-/-! **Number of Squarings** -/
-
-/-- Iteratively square a rational number `p` times: `iterSq c p = c^(2^p)`.
-    Used to compute `β^(2^p)` for finding the number of squarings needed. -/
-def iterSq (c : ℚ) : ℕ → ℚ
-  | 0 => c
-  | p + 1 => iterSq c p * iterSq c p
-
-lemma iterSq_eq_pow (c : ℚ) (p : ℕ) : iterSq c p = c ^ (2 ^ p) := by
-  induction p with
-  | zero => simp [iterSq]
-  | succ p ih => simp [iterSq, ih, pow_succ]; ring
-
-/-- For any `0 ≤ c < 1` and `ε > 0`, there exists `p` with `c^(2^p) ≤ ε`. -/
-lemma iterSq_eventually_le' (c ε : ℚ) (hc0 : 0 ≤ c) (hc1 : c < 1) (hε : 0 < ε) :
-    ∃ p, iterSq c p ≤ ε := by
-  obtain ⟨n, hn⟩ := exists_pow_lt_of_lt_one hε hc1
-  exact ⟨n, by rw [iterSq_eq_pow]; exact le_of_lt (lt_of_le_of_lt
-    (pow_le_pow_of_le_one hc0 hc1.le (le_of_lt Nat.lt_two_pow_self)) hn)⟩
-
-
-/-! **MGG Spectral Gap Bound (Rational)** -/
-
-/-- Rational upper bound for the MGG spectral gap `5√2/8 ≈ 0.8839`.
-    We use `89/100 = 0.89` which satisfies `(5√2/8)² = 50/64 < 7921/10000 = (89/100)²`. -/
-def mggBeta : ℚ := 89 / 100
-
-/-- `mggBeta` is nonneg. -/
-lemma mggBeta_nn : (0 : ℚ) ≤ mggBeta := by unfold mggBeta; norm_num
-
-/-- `mggBeta` is less than 1. -/
-lemma mggBeta_lt_one : mggBeta < 1 := by unfold mggBeta; norm_num
-
-/-- The MGG spectral gap is bounded by `mggBeta`: `spectralGap (mgg n) ≤ 89/100`.
-    Proof: `spectralGap (mgg n) ≤ 5√2/8` by `spectralGap_mgg`, and `5√2/8 ≤ 89/100`
-    because `(5√2/8)² = 50/64 ≤ 7921/10000 = (89/100)²` (both sides nonneg). -/
-theorem mgg_gap_le_mggBeta (n : ℕ) (hn : 3 ≤ n) :
-    spectralGap (mgg n) ≤ ↑mggBeta := by
-  have h1 := spectralGap_mgg n hn
-  have h2 : 5 * Real.sqrt 2 / 8 ≤ (mggBeta : ℝ) := by
-    rw [show (mggBeta : ℝ) = 89 / 100 from by unfold mggBeta; push_cast; ring]
-    rw [div_le_div_iff₀ (by norm_num : (0:ℝ) < 8) (by norm_num : (0:ℝ) < 100)]
-    -- Goal: 5 * √2 * 100 ≤ 89 * 8, i.e., 500 * √2 ≤ 712
-    -- Square both sides (both nonneg): 500² * 2 = 500000 ≤ 506944 = 712²
-    have h_lhs_nn : 0 ≤ 5 * Real.sqrt 2 * 100 := by positivity
-    rw [show 89 * (8 : ℝ) = 712 from by norm_num]
-    nlinarith [Real.sq_sqrt (show (0:ℝ) ≤ 2 from by norm_num),
-               sq_nonneg (5 * Real.sqrt 2 * 100 - 712)]
-  exact h1.trans h2
-
-
-/-! **Number of Squarings (MGG)** -/
-
-/-- Number of MGG graph squarings needed for spectral gap `≤ ε`.
-    Computes `⌈log₂(⌈log_{1/β}(1/ε)⌉)⌉` where `β = 89/100`.
-    Kernel-reducible via `Rat.ceilLog` + `Nat.clog` (no `Nat.find`). -/
-def mggNumSquarings (ε : ℚ) (_hε : 0 < ε) : ℕ :=
-  Nat.clog 2 (Rat.ceilLog (1 / mggBeta) (1 / ε))
-
-/-- `mggNumSquarings` satisfies its spec. -/
-lemma mggNumSquarings_spec (ε : ℚ) (hε : 0 < ε) :
-    iterSq mggBeta (mggNumSquarings ε hε) ≤ ε := by
-  set c := Rat.ceilLog (1 / mggBeta) (1 / ε)
-  set p := Nat.clog 2 c
-  -- Step 1: 1/ε ≤ (1/β)^c
-  have h_inv_base : (1 : ℚ) < 1 / mggBeta := by unfold mggBeta; norm_num
-  have h_inv_x : (0 : ℚ) < 1 / ε := by positivity
-  have hle : 1 / ε ≤ (1 / mggBeta) ^ c := Rat.ceilLog_le _ _ h_inv_base h_inv_x
-  -- Step 2: c ≤ 2^p
-  have hcp : c ≤ 2 ^ p := Nat.le_pow_clog (by omega) c
-  -- Step 3: β^(2^p) ≤ β^c (decreasing since 0 ≤ β ≤ 1)
-  have h_mono : mggBeta ^ (2 ^ p) ≤ mggBeta ^ c :=
-    pow_le_pow_of_le_one mggBeta_nn mggBeta_lt_one.le hcp
-  -- Step 4: β^c ≤ ε (from 1/ε ≤ (1/β)^c)
-  have hβc_pos : (0 : ℚ) < mggBeta ^ c := pow_pos (by unfold mggBeta; norm_num) c
-  have h_beta_c : mggBeta ^ c ≤ ε := by
-    rw [div_pow, one_pow] at hle
-    rwa [div_le_div_iff₀ hε hβc_pos, one_mul, one_mul] at hle
-  -- Combine: iterSq β p = β^(2^p) ≤ β^c ≤ ε
-  rw [iterSq_eq_pow]
-  exact le_trans h_mono h_beta_c
-
-
-/-! **Algebraic Condition Infrastructure** -/
-
-/-- The algebraic discriminant `A = ε² - β²(1-ε)²` from the `hε_cond` condition.
-    When `A > 0` and `q` is large enough, `(q+1)²A > (2q+1)ε` holds. -/
-def epsCondA (ε β : ℚ) : ℚ := ε ^ 2 - β ^ 2 * (1 - ε) ^ 2
-
-/-- `A > 0` when `0 < ε`, `0 ≤ β ≤ ε`, `β < 1`. -/
-lemma epsCondA_pos (ε β : ℚ) (hε : 0 < ε) (hβ : 0 ≤ β) (hβε : β ≤ ε) (hβ1 : β < 1) :
-    0 < epsCondA ε β := by
-  unfold epsCondA
-  have key : ε ^ 2 - β ^ 2 * (1 - ε) ^ 2 =
-    (ε - β * (1 - ε)) * (ε + β * (1 - ε)) := by ring
-  rw [key]; apply mul_pos
-  · by_cases h : ε ≤ 1
-    · have : (1 - ε) * (ε - β) ≥ 0 := mul_nonneg (by linarith) (by linarith)
-      nlinarith [mul_pos hε hε]
-    · push_neg at h; have : β * (ε - 1) ≥ 0 := mul_nonneg hβ (by linarith); linarith
-  · by_cases h : ε ≤ 1
-    · have : β * (1 - ε) ≥ 0 := mul_nonneg hβ (by linarith); linarith
-    · push_neg at h; nlinarith
-
-/-- Bridge lemma: if `Q₀ * A > 3ε` then the full `hε_cond` holds for all `q ≥ Q₀`.
-    This avoids proving `hε_cond` directly for each `q`; we just need `N/m ≥ Q₀`. -/
-theorem sufficient_epsCond (ε A : ℝ) (hε : 0 < ε) (Q₀ : ℕ) (hQ₀ : 1 ≤ Q₀)
-    (hQ₀A : (Q₀ : ℝ) * A > 3 * ε)
-    (q : ℕ) (hq : Q₀ ≤ q) :
-    (↑q + 1) ^ 2 * A > (2 * ↑q + 1) * ε := by
-  have hQ₀_pos : (0 : ℝ) < Q₀ := by exact_mod_cast Nat.lt_of_lt_of_le Nat.one_pos hQ₀
-  have hA : 0 < A := by
-    by_contra h; push_neg at h
-    have : (Q₀ : ℝ) * A ≤ 0 := mul_nonpos_of_nonneg_of_nonpos hQ₀_pos.le h; linarith
-  have hQ₀_le : (Q₀ : ℝ) ≤ q := by exact_mod_cast hq
-  have hq_ge1 : (1 : ℝ) ≤ (q : ℝ) := le_trans (by exact_mod_cast hQ₀) hQ₀_le
-  have h1 : (↑q + 1) ^ 2 * A ≥ (↑q : ℝ) ^ 2 * A := by nlinarith [sq_nonneg (q : ℝ)]
-  have h2 : (↑q : ℝ) ^ 2 * A ≥ ↑Q₀ * ↑q * A := by
-    have h2a : (↑q : ℝ) * ((↑q : ℝ) - ↑Q₀) ≥ 0 := mul_nonneg (by linarith) (by linarith)
-    nlinarith
-  have h3 : ↑Q₀ * (↑q : ℝ) * A > 3 * ↑q * ε := by
-    have hq_pos : (↑q : ℝ) > 0 := by linarith
-    nlinarith [mul_pos hq_pos hA]
-  have h4 : 3 * (↑q : ℝ) * ε ≥ (2 * ↑q + 1) * ε := by
-    have hq_sub : (↑q : ℝ) - 1 ≥ 0 := by linarith
-    nlinarith [mul_nonneg hq_sub hε.le]
-  linarith
-
-
-/-! **Q₀ Computation** -/
-
-/-- Existence of Q₀: for any `A > 0`, there exists `Q₀`
-    such that `Q₀ * A > 3ε`. -/
-lemma mggQ0_exists' (ε A : ℚ) (hA : 0 < A) :
-    ∃ Q₀ : ℕ, (Q₀ : ℚ) * A > 3 * ε := by
-  obtain ⟨n, hn⟩ := exists_nat_gt (3 * ε / A)
-  refine ⟨n, ?_⟩; rwa [gt_iff_lt, ← div_lt_iff₀ hA]
-
-/-- Helper for computing `mggQ0`: the `A` value for given `ε`. -/
-def mggCondA (ε : ℚ) (hε : 0 < ε) : ℚ :=
-  epsCondA ε (iterSq mggBeta (mggNumSquarings ε hε))
-
-/-- The `A` value is positive. -/
-lemma mggCondA_pos (ε : ℚ) (hε : 0 < ε) : 0 < mggCondA ε hε := by
-  unfold mggCondA
-  have hβ_nn : 0 ≤ iterSq mggBeta (mggNumSquarings ε hε) := by
-    rw [iterSq_eq_pow]; exact pow_nonneg mggBeta_nn _
-  have hβε := mggNumSquarings_spec ε hε
-  have hβ1 : iterSq mggBeta (mggNumSquarings ε hε) < 1 := by
-    rw [iterSq_eq_pow]; exact pow_lt_one₀ mggBeta_nn mggBeta_lt_one (by positivity)
-  exact epsCondA_pos ε _ hε hβ_nn hβε hβ1
-
-/-- The Q₀ value for the MGG construction: the smallest `Q₀ ≥ 1` such that `Q₀ * A > 3ε`.
-    Computed as `⌊3ε/A⌋₊ + 1`, kernel-reducible (no `Nat.find`). -/
-def mggQ0 (ε : ℚ) (hε : 0 < ε) : ℕ :=
-  ⌊3 * ε / mggCondA ε hε⌋₊ + 1
-
-/-- `mggQ0 ≥ 1`. -/
-lemma mggQ0_pos (ε : ℚ) (hε : 0 < ε) : 1 ≤ mggQ0 ε hε := by
-  unfold mggQ0; omega
-
-/-- `mggQ0` satisfies the sufficient condition: `Q₀ * A > 3ε`. -/
-lemma mggQ0_spec (ε : ℚ) (hε : 0 < ε) :
-    (mggQ0 ε hε : ℚ) * mggCondA ε hε > 3 * ε := by
-  unfold mggQ0
-  have hA_pos := mggCondA_pos ε hε
-  have h := Nat.lt_floor_add_one (3 * ε / mggCondA ε hε)
-  rw [gt_iff_lt, ← div_lt_iff₀ hA_pos]
-  exact_mod_cast h
-
-
-/-! **Side Length** -/
+/-! **MGG Quotient Halver (Degree 8, Zero Squaring)** -/
 
 /-- Side length of the MGG graph for target size `m`:
-    `n = max 3 (√(Q₀ * m) + 1)`, ensuring `n ≥ 3` (for `spectralGap_mgg`)
-    and `n² ≥ Q₀ * m + 1 > m` (for quotient halver). -/
+    `n = max 3 (√(Q₀ * m) + 1)`, ensuring `n ≥ 3` and `n² ≥ Q₀ * m + 1 > m`. -/
 def mggSideLen (Q0 m : ℕ) : ℕ := max 3 (Nat.sqrt (Q0 * m) + 1)
 
-/-- `mggSideLen ≥ 3`. -/
-lemma mggSideLen_ge_three (Q0 m : ℕ) : 3 ≤ mggSideLen Q0 m := le_max_left _ _
+/-- Depth factor: upper bound on `n² / m + 1` independent of `m`. -/
+def mggDepthFactor (Q0 : ℕ) : ℕ := 2 * Q0 + 10
 
 /-- `m ≤ n²` where `n = mggSideLen Q0 m`, when `Q0 ≥ 1`. -/
 lemma mggSideLen_sq_ge (Q0 m : ℕ) (hQ0 : 1 ≤ Q0) :
@@ -215,375 +52,309 @@ lemma mggSideLen_sq_ge (Q0 m : ℕ) (hQ0 : 1 ≤ Q0) :
   unfold mggSideLen
   have h1 : Q0 * m < (Nat.sqrt (Q0 * m) + 1) ^ 2 := Nat.lt_succ_sqrt' (Q0 * m)
   have h2 : m ≤ Q0 * m := Nat.le_mul_of_pos_left m (by omega)
-  have h3 : m < (Nat.sqrt (Q0 * m) + 1) ^ 2 := lt_of_le_of_lt h2 h1
   have h4 : m ≤ (Nat.sqrt (Q0 * m) + 1) * (Nat.sqrt (Q0 * m) + 1) := by rw [← sq]; omega
-  calc m ≤ (Nat.sqrt (Q0 * m) + 1) * (Nat.sqrt (Q0 * m) + 1) := h4
-    _ ≤ max 3 (Nat.sqrt (Q0 * m) + 1) * max 3 (Nat.sqrt (Q0 * m) + 1) :=
-      Nat.mul_le_mul (le_max_right _ _) (le_max_right _ _)
+  exact h4.trans (Nat.mul_le_mul (le_max_right _ _) (le_max_right _ _))
 
-/-- `Q0 ≤ n²/m` where `n = mggSideLen Q0 m`, when `m > 0`. -/
+/-- `Q0 ≤ n² / m` where `n = mggSideLen Q0 m`, when `m > 0`. -/
 lemma mggSideLen_div_ge (Q0 m : ℕ) (hm : 0 < m) :
     Q0 ≤ mggSideLen Q0 m * mggSideLen Q0 m / m := by
-  rw [Nat.le_div_iff_mul_le hm]
-  unfold mggSideLen
+  rw [Nat.le_div_iff_mul_le hm]; unfold mggSideLen
   have h1 : Q0 * m < (Nat.sqrt (Q0 * m) + 1) ^ 2 := Nat.lt_succ_sqrt' (Q0 * m)
-  calc Q0 * m
-      ≤ (Nat.sqrt (Q0 * m) + 1) * (Nat.sqrt (Q0 * m) + 1) := by rw [← sq]; omega
-    _ ≤ max 3 (Nat.sqrt (Q0 * m) + 1) * max 3 (Nat.sqrt (Q0 * m) + 1) :=
-      Nat.mul_le_mul (le_max_right _ _) (le_max_right _ _)
+  exact (show Q0 * m ≤ (Nat.sqrt (Q0 * m) + 1) * (Nat.sqrt (Q0 * m) + 1) by rw [← sq]; omega).trans
+    (Nat.mul_le_mul (le_max_right _ _) (le_max_right _ _))
 
-
-/-! **Depth Factor** -/
-
-/-- Depth factor: upper bound on `n²/m + 1` that is independent of `m`.
-    We use `7 * Q0 + 10` which covers all cases including `m = 1`.
-    For `n = max(3, √(Q0*m) + 1)`, we have `n ≤ √(Q0*m) + 3` (since `max(3,s+1) ≤ s+3`),
-    so `n² ≤ (√(Q0*m) + 3)² ≤ Q0*m + 6*Q0*m + 9 = 7*Q0*m + 9`, giving
-    `n²/m ≤ 7*Q0 + 9` and `n²/m + 1 ≤ 7*Q0 + 10`. -/
-def mggDepthFactor (Q0 : ℕ) : ℕ := 7 * Q0 + 10
-
-/-- `n²/m + 1 ≤ mggDepthFactor Q0` when `m > 0`. -/
+/-- `n² / m + 1 ≤ mggDepthFactor Q0` when `m > 0`. -/
 lemma mggSideLen_div_le (Q0 m : ℕ) (hm : 0 < m) :
     mggSideLen Q0 m * mggSideLen Q0 m / m + 1 ≤ mggDepthFactor Q0 := by
   unfold mggSideLen mggDepthFactor
   set s := Nat.sqrt (Q0 * m)
-  -- max(3, s+1) ≤ s + 3
-  have hmax_le : max 3 (s + 1) ≤ s + 3 := by omega
-  -- s² ≤ Q0 * m (from Nat.sqrt_le)
   have hs2 : s * s ≤ Q0 * m := Nat.sqrt_le (Q0 * m)
-  -- s ≤ Q0 * m (from Nat.sqrt_le_self)
-  have hs_le : s ≤ Q0 * m := Nat.sqrt_le_self (Q0 * m)
-  -- (s+3)² = s² + 6s + 9 ≤ Q0*m + 6*Q0*m + 9 = 7*Q0*m + 9
-  have h_sq : (s + 3) * (s + 3) ≤ 7 * Q0 * m + 9 := by nlinarith
-  -- n² ≤ 7*Q0*m + 9
-  have hn2_le : max 3 (s + 1) * max 3 (s + 1) ≤ 7 * Q0 * m + 9 :=
-    le_trans (Nat.mul_le_mul hmax_le hmax_le) h_sq
-  -- n²/m ≤ (7*Q0*m + 9)/m ≤ 7*Q0 + 9
-  have hdiv1 : max 3 (s + 1) * max 3 (s + 1) / m ≤ (7 * Q0 * m + 9) / m :=
+  have hn2_le : max 3 (s + 1) * max 3 (s + 1) ≤ 2 * Q0 * m + 9 := by
+    by_cases h : s + 1 ≤ 3
+    · rw [max_eq_left h]; omega
+    · push_neg at h; rw [max_eq_right (by omega)]
+      have : 2 * s ≤ s * s + 1 := by nlinarith
+      nlinarith
+  have hdiv1 : max 3 (s + 1) * max 3 (s + 1) / m ≤ (2 * Q0 * m + 9) / m :=
     Nat.div_le_div_right hn2_le
-  have hdiv2 : (7 * Q0 * m + 9) / m ≤ 7 * Q0 + 9 := by
-    rw [show 7 * Q0 * m + 9 = 9 + m * (7 * Q0) from by ring]
-    rw [Nat.add_mul_div_left 9 (7 * Q0) hm]
+  have hdiv2 : (2 * Q0 * m + 9) / m ≤ 2 * Q0 + 9 := by
+    rw [show 2 * Q0 * m + 9 = 9 + m * (2 * Q0) from by ring, Nat.add_mul_div_left 9 (2 * Q0) hm]
     have : 9 / m ≤ 9 := Nat.div_le_self 9 m; omega
   omega
 
+/-- Halver network for target size `m ≥ 1`, using the unsquared degree-8 MGG graph. -/
+def mggHalverNet (Q0 m : ℕ) (hm : 0 < m) : ComparatorNetwork (2 * m) :=
+  konigQuotientHalver (mgg (mggSideLen Q0 m)) m hm (by decide)
 
-/-! **Halver Construction** -/
-
-/-- Halver network for target size `m ≥ 1`, using the MGG graph.
-    Squares `mgg n` `p` times, then applies `konigQuotientHalver`. -/
-def mggHalverNet (p Q0 m : ℕ) (hm : 0 < m) :
-    ComparatorNetwork (2 * m) :=
-  let n := mggSideLen Q0 m
-  let G := (mgg n).iterSquare p
-  have hd_pos : 0 < iterSquareDeg 8 p := iterSquareDeg_pos (by norm_num) p
-  konigQuotientHalver G m hm hd_pos
-
-
-/-! **Halver Property** -/
-
-/-- The MGG halver is an ε-halver. Chains:
-    `spectralGap_mgg` → `mgg_gap_le_mggBeta` → `spectralGap_iterSquare` →
-    `sufficient_epsCond` (with Q0, using `mggSideLen_div_ge`) →
-    `konigQuotientHalver_isEpsilonHalver`. -/
-theorem mggHalverNet_isEpsilonHalver (p Q0 m : ℕ) (hm : 0 < m) (hQ0 : 1 ≤ Q0)
-    {ε : ℚ} (hε_pos : 0 < ε)
-    (hQ0A : (Q0 : ℚ) * epsCondA ε (iterSq mggBeta p) > 3 * ε) :
-    IsEpsilonHalver (mggHalverNet p Q0 m hm) (↑ε) := by
+/-- The unsquared MGG halver is an `ε`-halver whenever
+    `(Q0 + 1) * (ε² - (25 / 32) * (1 - ε)²) ≥ 2 * ε`.
+    Uses `spectralGap_mgg` (`≤ 5√2 / 8`, whose square is `25 / 32`) directly. -/
+theorem mggHalverNet_isEpsilonHalver (Q0 m : ℕ) (hm : 0 < m) (hQ0 : 1 ≤ Q0)
+    {ε : ℝ} (hε_pos : 0 < ε)
+    (hQ0A : ((Q0 : ℝ) + 1) * (ε ^ 2 - (25 / 32 : ℝ) * (1 - ε) ^ 2) ≥ 2 * ε) :
+    IsEpsilonHalver (mggHalverNet Q0 m hm) ε := by
   unfold mggHalverNet
   set n := mggSideLen Q0 m
-  have hn3 := mggSideLen_ge_three Q0 m
-  have hmN := mggSideLen_sq_ge Q0 m hQ0
-  have hd_pos : 0 < iterSquareDeg 8 p := iterSquareDeg_pos (by norm_num) p
-  -- Spectral gap bound after squaring
-  have hgap_mgg : spectralGap (mgg n) ≤ ↑mggBeta := mgg_gap_le_mggBeta n hn3
-  have hgap_sq : spectralGap ((mgg n).iterSquare p) ≤ (↑mggBeta : ℝ) ^ (2^p) := by
-    rw [spectralGap_iterSquare]
-    exact pow_le_pow_left₀ (spectralGap_nonneg _) hgap_mgg (2^p)
-  -- Convert iterSq to pow
-  set β := iterSq mggBeta p
-  have hβ_eq : (↑β : ℝ) = (↑mggBeta : ℝ) ^ (2^p) := by
-    show (↑(iterSq mggBeta p) : ℝ) = _; rw [iterSq_eq_pow]; push_cast; rfl
-  have hgap : spectralGap ((mgg n).iterSquare p) ≤ (↑β : ℝ) := by rw [hβ_eq]; exact hgap_sq
-  have hβ_nn_q : (0 : ℚ) ≤ β := by
-    show 0 ≤ iterSq mggBeta p; rw [iterSq_eq_pow]; exact pow_nonneg mggBeta_nn _
-  have hβ_nn : (0 : ℝ) ≤ ↑β := by exact_mod_cast hβ_nn_q
-  have hβ1 : (↑β : ℝ) < 1 := by
-    exact_mod_cast (show β < 1 from by
-      show iterSq mggBeta p < 1; rw [iterSq_eq_pow]
-      exact pow_lt_one₀ mggBeta_nn mggBeta_lt_one (by positivity))
-  -- Q0 ≤ n²/m
-  have hQ0_le := mggSideLen_div_ge Q0 m hm
-  -- Cast the ℚ condition to ℝ
-  have hε_nn : (0 : ℝ) ≤ ↑ε := by exact_mod_cast hε_pos.le
-  have hε_pos_r : (0 : ℝ) < ↑ε := by exact_mod_cast hε_pos
-  have hQ0A_r : (Q0 : ℝ) * ((↑ε : ℝ) ^ 2 - (↑β : ℝ) ^ 2 * (1 - ↑ε) ^ 2) > 3 * ↑ε := by
-    have h := Rat.cast_lt (K := ℝ).mpr hQ0A
-    simp only [Rat.cast_mul, Rat.cast_ofNat, Rat.cast_natCast] at h
-    unfold epsCondA at h; push_cast at h; linarith
-  -- Apply sufficient_epsCond
-  have hε_cond := sufficient_epsCond (↑ε)
-    ((↑ε : ℝ) ^ 2 - (↑β : ℝ) ^ 2 * (1 - ↑ε) ^ 2)
-    hε_pos_r Q0 hQ0 hQ0A_r
-    (n * n / m) (by exact_mod_cast hQ0_le)
-  exact konigQuotientHalver_isEpsilonHalver _ hm hmN hd_pos (↑ε) (↑β) hgap hβ_nn hβ1 hε_nn hε_cond
+  set β : ℝ := 5 * Real.sqrt 2 / 8
+  have hβ_sq : β ^ 2 = 25 / 32 := by
+    simp only [β, div_pow, mul_pow, Real.sq_sqrt (by norm_num : (0 : ℝ) ≤ 2)]; norm_num
+  have hβ_nn : 0 ≤ β := by positivity
+  have hβ1 : β < 1 := by
+    have : β ^ 2 < 1 ^ 2 := by rw [hβ_sq]; norm_num
+    nlinarith
+  have hQ0_le : (Q0 : ℝ) ≤ ((n * n / m : ℕ) : ℝ) := by exact_mod_cast mggSideLen_div_ge Q0 m hm
+  set q : ℝ := ((n * n / m : ℕ) : ℝ)
+  set A : ℝ := ε ^ 2 - β ^ 2 * (1 - ε) ^ 2
+  have hQ0A' : ((Q0 : ℝ) + 1) * A ≥ 2 * ε := by simp only [A, hβ_sq]; exact hQ0A
+  have hA_pos : 0 < A := by
+    have : (0 : ℝ) < (Q0 : ℝ) + 1 := by positivity
+    nlinarith
+  have hε_cond : (q + 1) ^ 2 * A > (2 * q + 1) * ε := by
+    have h1 : 2 * ε ≤ (q + 1) * A := hQ0A'.trans (mul_le_mul_of_nonneg_right (by linarith) hA_pos.le)
+    have h2 : (2 * q + 2) * ε ≤ (q + 1) ^ 2 * A := by
+      calc (2 * q + 2) * ε = (q + 1) * (2 * ε) := by ring
+        _ ≤ (q + 1) * ((q + 1) * A) := mul_le_mul_of_nonneg_left h1 (by positivity)
+        _ = (q + 1) ^ 2 * A := by ring
+    linarith
+  exact konigQuotientHalver_isEpsilonHalver (mgg n) hm (mggSideLen_sq_ge Q0 m hQ0) (by decide)
+    ε β (spectralGap_mgg n (le_max_left _ _)) hβ_nn hβ1 hε_pos.le hε_cond
 
-/-! **Depth Bound** -/
+/-- Depth bound for the unsquared MGG halver: `depth ≤ 8 * mggDepthFactor Q0`. -/
+theorem mggHalverNet_depth_le (Q0 m : ℕ) (hm : 0 < m) :
+    (mggHalverNet Q0 m hm).depth ≤ 8 * mggDepthFactor Q0 :=
+  (konigQuotientHalver_depth_le (mgg (mggSideLen Q0 m)) m hm (by decide)).trans
+    (Nat.mul_le_mul_left 8 (mggSideLen_div_le Q0 m hm))
 
-/-- Depth bound for the MGG halver: depth ≤ `iterSquareDeg 8 p * mggDepthFactor Q0`.
-    The König quotient halver has depth ≤ `d * (N/m + 1)`, and
-    `N/m + 1 ≤ mggDepthFactor Q0`. -/
-theorem mggHalverNet_depth_le (p Q0 m : ℕ) (hm : 0 < m) :
-    (mggHalverNet p Q0 m hm).depth ≤
-      iterSquareDeg 8 p * mggDepthFactor Q0 := by
-  unfold mggHalverNet
-  have hd_pos : 0 < iterSquareDeg 8 p := iterSquareDeg_pos (by norm_num) p
-  calc (konigQuotientHalver _ m hm hd_pos).depth
-      ≤ iterSquareDeg 8 p * (mggSideLen Q0 m * mggSideLen Q0 m / m + 1) :=
-        konigQuotientHalver_depth_le _ m hm hd_pos
-    _ ≤ iterSquareDeg 8 p * mggDepthFactor Q0 := by
-        apply Nat.mul_le_mul_left
-        exact mggSideLen_div_le Q0 m hm
+/-- Base `(48 / 100)`-halver on `2 * (1 * q)` wires from unsquared MGG (`Q₀ = 50`, depth `≤ 880`). -/
+def mggBaseNet (q : ℕ) : ComparatorNetwork (2 * (1 * q)) :=
+  if hq : 0 < q then (mggHalverNet 50 q hq).cast (by ring)
+  else (⟨[]⟩ : ComparatorNetwork 0).cast (by omega)
+
+theorem mggBaseNet_isEpsilonHalver (q : ℕ) :
+    IsEpsilonHalver (mggBaseNet q) ((48 : ℝ) / 100) := by
+  unfold mggBaseNet; split
+  · next hq =>
+    exact (ComparatorNetwork.cast_isEpsilonHalver _ _ _).mpr
+      (mggHalverNet_isEpsilonHalver 50 q hq (by omega) (by norm_num) (by norm_num))
+  · exact (ComparatorNetwork.cast_isEpsilonHalver _ _ _).mpr (emptyNet_isEpsilonHalver _)
+
+theorem mggBaseNet_depth_le (q : ℕ) : (mggBaseNet q).depth ≤ 880 := by
+  unfold mggBaseNet; split
+  · next hq =>
+    rw [ComparatorNetwork.cast_depth]
+    exact mggHalverNet_depth_le 50 q hq
+  · rw [ComparatorNetwork.cast_depth, emptyNet_depth]; exact Nat.zero_le _
 
 
-/-! **Concrete Halver Family** -/
+/-! **Three-Shot Coarse-to-Fine Brickwork (`48 / 100 → 60 / 100000`)** -/
+
+/-- Shot 1 schedule (`sum = 201`, `half = 32`): `48/100 → 3279/10000`. -/
+def shot1Sched : List ℕ := [1, 12, 20, 32, 52, 84]
+
+lemma shot1_cert :
+    evalU 48 100 10000 shot1Sched * 10000 ≤ 3279 * (2 ^ (shot1Sched.length - 1) * 10000) := by
+  decide +kernel
+
+/-- Shot 1 amplified `(3279 / 10000)`-halver on `2 * (32 * q)` wires of depth `≤ 176,880`. -/
+def shot1Net (q : ℕ) : ComparatorNetwork (2 * (32 * q)) :=
+  (brickNet 1 mggBaseNet shot1Sched q).cast
+    (by simp only [shot1Sched, List.length_cons, List.length_nil]; ring)
+
+theorem shot1Net_isEpsilonHalver (q : ℕ) :
+    IsEpsilonHalver (shot1Net q) ((3279 : ℝ) / 10000) :=
+  (ComparatorNetwork.cast_isEpsilonHalver _ _ _).mpr <|
+    brickNet_isEpsilonHalver (en := 48) (ed := 100) (K := 10000) (outNum := 3279) (outDen := 10000)
+      (by omega) (by omega) (by omega) (by omega)
+      mggBaseNet_isEpsilonHalver shot1Sched (by decide) shot1_cert q
+
+theorem shot1Net_depth_le (q : ℕ) : (shot1Net q).depth ≤ 176880 := by
+  rw [shot1Net, ComparatorNetwork.cast_depth]
+  exact (brickNet_depth_le mggBaseNet_depth_le shot1Sched (by decide) q).trans (by decide)
+
+/-- Shot 2 schedule (`sum = 77`, `half = 64`): `3279/10000 → 327/10000`. -/
+def shot2Sched : List ℕ := [1, 4, 6, 8, 12, 18, 28]
+
+lemma shot2_cert :
+    evalU 3279 10000 10000 shot2Sched * 10000 ≤ 327 * (2 ^ (shot2Sched.length - 1) * 10000) := by
+  decide +kernel
+
+/-- Shot 2 amplified `(327 / 10000)`-halver on `2 * (2048 * q)` wires of depth `≤ 13,619,760`. -/
+def shot2Net (q : ℕ) : ComparatorNetwork (2 * (2048 * q)) :=
+  (brickNet 32 shot1Net shot2Sched q).cast
+    (by simp only [shot2Sched, List.length_cons, List.length_nil]; ring)
+
+theorem shot2Net_isEpsilonHalver (q : ℕ) :
+    IsEpsilonHalver (shot2Net q) ((327 : ℝ) / 10000) :=
+  (ComparatorNetwork.cast_isEpsilonHalver _ _ _).mpr <|
+    brickNet_isEpsilonHalver (en := 3279) (ed := 10000) (K := 10000) (outNum := 327) (outDen := 10000)
+      (by omega) (by omega) (by omega) (by omega)
+      shot1Net_isEpsilonHalver shot2Sched (by decide) shot2_cert q
+
+theorem shot2Net_depth_le (q : ℕ) : (shot2Net q).depth ≤ 13619760 := by
+  rw [shot2Net, ComparatorNetwork.cast_depth]
+  exact (brickNet_depth_le shot1Net_depth_le shot2Sched (by decide) q).trans (by decide)
+
+/-- Shot 3 schedule (`sum = 21`, `half = 64`): `327/10000 → 60/100000`. -/
+def shot3Sched : List ℕ := [1, 2, 2, 4, 4, 4, 4]
+
+lemma shot3_cert :
+    evalU 327 10000 10000 shot3Sched * 100000 ≤ 60 * (2 ^ (shot3Sched.length - 1) * 10000) := by
+  decide +kernel
+
+/-- Core `(60 / 100000)`-halver on `2 * (131072 * q)` wires of depth `≤ 286,014,960`. -/
+def mggCoreNet (q : ℕ) : ComparatorNetwork (2 * (131072 * q)) :=
+  (brickNet 2048 shot2Net shot3Sched q).cast
+    (by simp only [shot3Sched, List.length_cons, List.length_nil]; ring)
+
+theorem mggCoreNet_isEpsilonHalver (q : ℕ) :
+    IsEpsilonHalver (mggCoreNet q) ((60 : ℝ) / 100000) :=
+  (ComparatorNetwork.cast_isEpsilonHalver _ _ _).mpr <|
+    brickNet_isEpsilonHalver (en := 327) (ed := 10000) (K := 10000) (outNum := 60) (outDen := 100000)
+      (by omega) (by omega) (by omega) (by omega)
+      shot2Net_isEpsilonHalver shot3Sched (by decide) shot3_cert q
+
+theorem mggCoreNet_depth_le (q : ℕ) : (mggCoreNet q).depth ≤ 286014960 := by
+  rw [mggCoreNet, ComparatorNetwork.cast_depth]
+  exact (brickNet_depth_le shot2Net_depth_le shot3Sched (by decide) q).trans (by decide)
+
+
+/-! **Iterated Halving & Concrete Halver Family** -/
+
+/-- Iterate the 4-block analytical halving step `s` times on `mggCoreNet`,
+    reducing error by `(3 / 4)^s` at depth `≤ 286,014,960 * 3^s`. -/
+def iterQuarter : (s : ℕ) → (q : ℕ) → ComparatorNetwork (2 * (2 ^ s * 131072 * q))
+  | 0, q => (mggCoreNet q).cast (by ring)
+  | s + 1, q =>
+    (brickNet (2 ^ s * 131072) (iterQuarter s) [1, 2] q).cast
+      (by simp only [List.length_cons, List.length_nil, Nat.add_sub_cancel, pow_succ]; ring)
+
+theorem iterQuarter_isEpsilonHalver (s q : ℕ) :
+    IsEpsilonHalver (iterQuarter s q) (((60 : ℝ) / 100000) * (3 / 4 : ℝ) ^ s) := by
+  induction s generalizing q with
+  | zero =>
+    simp only [iterQuarter, pow_zero, mul_one]
+    exact (ComparatorNetwork.cast_isEpsilonHalver _ _ _).mpr (mggCoreNet_isEpsilonHalver q)
+  | succ s ih =>
+    have hε0 : (0 : ℝ) ≤ (60 / 100000 : ℝ) * (3 / 4 : ℝ) ^ s := by positivity
+    have hε6 : (60 / 100000 : ℝ) * (3 / 4 : ℝ) ^ s ≤ 1 / 6 := by
+      have hpow : (3 / 4 : ℝ) ^ s ≤ 1 := pow_le_one₀ (by norm_num) (by norm_num)
+      linarith
+    have h := brickHalf_isEpsilonHalver hε0 hε6 ih q
+    rw [show (60 / 100000 : ℝ) * (3 / 4 : ℝ) ^ (s + 1) = (3 / 4 : ℝ) * ((60 / 100000 : ℝ) * (3 / 4 : ℝ) ^ s) from by
+      rw [pow_succ]; ring]
+    exact (ComparatorNetwork.cast_isEpsilonHalver _ _ _).mpr h
+
+theorem iterQuarter_depth_le (s q : ℕ) :
+    (iterQuarter s q).depth ≤ 286014960 * 3 ^ s := by
+  induction s generalizing q with
+  | zero =>
+    simp only [iterQuarter, ComparatorNetwork.cast_depth, pow_zero, Nat.mul_one]
+    exact mggCoreNet_depth_le q
+  | succ s ih =>
+    rw [iterQuarter, ComparatorNetwork.cast_depth]
+    have h := brickNet_depth_le ih [1, 2] (by decide) q
+    calc _ ≤ ([1, 2] : List ℕ).sum * (286014960 * 3 ^ s) := h
+      _ = 286014960 * 3 ^ (s + 1) := by
+        simp only [List.sum_cons, List.sum_nil, Nat.add_zero, pow_succ]; ring
+
+/-- Number of extra halving rounds (`(3 / 4)^3 = 27 / 64 < 1 / 2`) beyond `1 / 800`.
+    Carries `_hε` so `halverDepth` retains its `0 < ε` argument for `Separator/General.lean`. -/
+def extraHalvings (ε : ℚ) (_hε : 0 < ε) : ℕ :=
+  Nat.clog 2 ⌈(1 / 800 : ℚ) / ε⌉₊
 
 /-- m-independent depth bound for halvers at error `ε`.
-    Uses MGG base expander (degree 8). -/
+    Equals `858,044,880` for all `ε ≥ 1 / 800`. -/
 def halverDepth (ε : ℚ) (hε : 0 < ε) : ℕ :=
-  iterSquareDeg 8 (mggNumSquarings ε hε) * mggDepthFactor (mggQ0 ε hε)
+  858044880 * 27 ^ extraHalvings ε hε
 
-/-- Concrete halver family using the MGG expander (8-regular on `n²` vertices).
-    Takes `ε > 0` and computes the number of squarings and Q₀ internally.
+/-- Bitonic fallback depth `(35 + 4k)²` is dominated by `858,044,880 * 27^k`. -/
+lemma bitonic_cutoff_le_halverDepth (k : ℕ) :
+    (35 + 4 * k) ^ 2 ≤ 858044880 * 27 ^ k := by
+  induction k with
+  | zero => decide +kernel
+  | succ k ih =>
+    have h1 : (35 + 4 * (k + 1)) ^ 2 ≤ 27 * (35 + 4 * k) ^ 2 := by
+      have : (35 + 4 * k) * (35 + 4 * k) = (35 + 4 * k) ^ 2 := (sq _).symm
+      have : (35 + 4 * (k + 1)) * (35 + 4 * (k + 1)) = (35 + 4 * (k + 1)) ^ 2 := (sq _).symm
+      nlinarith
+    calc (35 + 4 * (k + 1)) ^ 2 ≤ 27 * (35 + 4 * k) ^ 2 := h1
+      _ ≤ 27 * (858044880 * 27 ^ k) := Nat.mul_le_mul_left 27 ih
+      _ = 858044880 * 27 ^ (k + 1) := by rw [pow_succ]; ring
 
-    The halver property is fully proved via:
-    1. `mggNumSquarings` finds `p` with `(89/100)^(2^p) ≤ ε`
-    2. `mggQ0` finds Q₀ so `Q₀ * A > 3ε`
-    3. `mggSideLen` picks `n` with `n² ≥ m` and `n²/m ≥ Q₀`
-    4. `sufficient_epsCond` bridges to `hε_cond`
-    5. `konigQuotientHalver_isEpsilonHalver` gives the halver property -/
+/-- Concrete halver family for any `ε > 0`, built via zero-squaring MGG +
+    coarse-to-fine brickwork (`AKS/Halver/Brickwork.lean`) + 3-step exact wrapper
+    (`AKS/Halver/Amplify.lean`). -/
 def halvers (ε : ℚ) (hε : 0 < ε) : HalverFamily ε where
   depth := halverDepth ε hε
   net m :=
-    if hm : 0 < m then
-      mggHalverNet (mggNumSquarings ε hε) (mggQ0 ε hε) m hm
-    else (⟨[]⟩ : ComparatorNetwork 0).cast (by omega)
+    let k := extraHalvings ε hε
+    wrapExact (2 ^ (3 * k) * 131072) (2 ^ (34 + 4 * k)) (iterQuarter (3 * k)) m
   isHalver m := by
-    by_cases hm : 0 < m
-    · rw [dif_pos hm]
-      exact mggHalverNet_isEpsilonHalver _ _ m hm (mggQ0_pos ε hε)
-        hε (mggQ0_spec ε hε)
-    · rw [dif_neg hm]
-      exact (ComparatorNetwork.cast_isEpsilonHalver _ _ _).mpr
-        (emptyNet_isEpsilonHalver ↑ε)
+    set k := extraHalvings ε hε
+    have hB : 0 < 2 ^ (3 * k) * 131072 := by positivity
+    have hM₀ : 2 * (2 ^ (3 * k) * 131072) ≤ 2 ^ (34 + 4 * k) := by
+      have : 2 * (2 ^ (3 * k) * 131072) = 2 ^ (18 + 3 * k) := by
+        rw [show (131072 : ℕ) = 2 ^ 17 from by decide]; ring
+      rw [this]; exact Nat.pow_le_pow_right (by omega) (by omega)
+    have hε0 : (0 : ℝ) ≤ (60 / 100000 : ℝ) * (3 / 4 : ℝ) ^ (3 * k) := by positivity
+    have hε1 : (60 / 100000 : ℝ) * (3 / 4 : ℝ) ^ (3 * k) ≤ 1 / 2 := by
+      have hpow : (3 / 4 : ℝ) ^ (3 * k) ≤ 1 := pow_le_one₀ (by norm_num) (by norm_num)
+      linarith
+    have hw := wrapExact_isEpsilonHalver hB hM₀ hε0 hε1 (iterQuarter_isEpsilonHalver (3 * k)) m
+    apply hw.mono
+    have hpow1 : (3 / 4 : ℝ) ^ (3 * k) ≤ (1 / 2 : ℝ) ^ k := by
+      rw [pow_mul]
+      exact pow_le_pow_left₀ (by norm_num) (by norm_num : (3 / 4 : ℝ) ^ 3 ≤ 1 / 2) k
+    have hBM : 4 * ((2 ^ (3 * k) * 131072 : ℕ) : ℝ) / ((2 ^ (34 + 4 * k) : ℕ) : ℝ) =
+        (1 / 32768 : ℝ) * (1 / 2 : ℝ) ^ k := by
+      push_cast
+      have h2ne : (2 : ℝ) ≠ 0 := by norm_num
+      have hpow : (2 : ℝ) ^ (34 + 4 * k) = 2 ^ 19 * 2 ^ (3 * k) * 2 ^ 15 * 2 ^ k := by
+        rw [← pow_add, ← pow_add, ← pow_add]; congr 1; omega
+      rw [hpow, one_div_pow, mul_one_div]
+      field_simp [h2ne]; norm_num
+    have h2k : (1 / 800 : ℝ) ≤ (ε : ℝ) * (2 : ℝ) ^ k := by
+      have hceil : (1 / 800 : ℚ) / ε ≤ (⌈(1 / 800 : ℚ) / ε⌉₊ : ℚ) := Nat.le_ceil _
+      have hclog : (⌈(1 / 800 : ℚ) / ε⌉₊ : ℚ) ≤ (2 ^ k : ℕ) := by
+        exact_mod_cast Nat.le_pow_clog (by omega : 1 < 2) ⌈(1 / 800 : ℚ) / ε⌉₊
+      have hq : (1 / 800 : ℚ) / ε ≤ (2 : ℚ) ^ k := by
+        simpa only [Nat.cast_pow, Nat.cast_ofNat] using hceil.trans hclog
+      have hr : (1 / 800 : ℝ) / (ε : ℝ) ≤ (2 : ℝ) ^ k := by
+        have := Rat.cast_le (K := ℝ).mpr hq
+        simpa only [Rat.cast_div, Rat.cast_one, Rat.cast_ofNat, Rat.cast_pow] using this
+      have hmul := (div_le_iff₀ (Rat.cast_pos.mpr hε)).mp hr
+      linarith
+    have h12k : (1 / 800 : ℝ) * (1 / 2 : ℝ) ^ k ≤ (ε : ℝ) := by
+      rw [one_div_pow, mul_one_div, div_le_iff₀ (by positivity)]
+      exact h2k
+    have hsum : 2 * ((60 / 100000 : ℝ) * (3 / 4 : ℝ) ^ (3 * k)) +
+        4 * ((2 ^ (3 * k) * 131072 : ℕ) : ℝ) / ((2 ^ (34 + 4 * k) : ℕ) : ℝ) ≤
+        (1 / 800 : ℝ) * (1 / 2 : ℝ) ^ k := by
+      rw [hBM]
+      nlinarith [pow_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2) k]
+    exact hsum.trans h12k
   depth_le m := by
-    by_cases hm : 0 < m
-    · rw [dif_pos hm]
-      exact mggHalverNet_depth_le _ _ m hm
-    · rw [dif_neg hm]; simp [ComparatorNetwork.cast_depth, emptyNet_depth]
+    set k := extraHalvings ε hε
+    have hd_eq : 3 * (286014960 * 3 ^ (3 * k)) = halverDepth ε hε := by
+      simp only [halverDepth, k, pow_mul, show (3 : ℕ) ^ 3 = 27 from rfl]; ring
+    have hbit : (Nat.clog 2 (2 * 2 ^ (34 + 4 * k))) ^ 2 ≤ 3 * (286014960 * 3 ^ (3 * k)) := by
+      have hcl : Nat.clog 2 (2 * 2 ^ (34 + 4 * k)) = 35 + 4 * k := by
+        rw [show 2 * 2 ^ (34 + 4 * k) = 2 ^ (35 + 4 * k) from by
+            rw [show 35 + 4 * k = (34 + 4 * k) + 1 from by omega, pow_succ]; ring,
+          Nat.clog_pow 2 (35 + 4 * k) (by omega)]
+      rw [hcl, hd_eq]; exact bitonic_cutoff_le_halverDepth k
+    rw [← hd_eq]
+    exact wrapExact_depth_le (iterQuarter_depth_le (3 * k)) hbit m
 
-/-! **Helper lemmas for `halverDepth_antitone`** -/
-
-private theorem iterSq_ge_base {c : ℚ} (hc : 1 ≤ c) (p : ℕ) : c ≤ iterSq c p := by
-  induction p with
-  | zero => simp [iterSq]
-  | succ p ih =>
-    simp only [iterSq]; exact le_trans ih (le_mul_of_one_le_right (by linarith) (le_trans hc ih))
-
-private theorem iterSq_mul (a b : ℚ) (p : ℕ) : iterSq a p * iterSq b p = iterSq (a * b) p := by
-  induction p with
-  | zero => simp [iterSq]
-  | succ p ih =>
-    simp only [iterSq]
-    rw [show iterSq a p * iterSq a p * (iterSq b p * iterSq b p) =
-      (iterSq a p * iterSq b p) * (iterSq a p * iterSq b p) from by ring, ih]
-
-private theorem iterSquareDeg_cast (d p : ℕ) : (iterSquareDeg d p : ℚ) = iterSq (d : ℚ) p := by
-  induction p with
-  | zero => simp [iterSquareDeg, iterSq]
-  | succ p ih => simp only [iterSquareDeg, iterSq, Nat.cast_mul, ih]
-
-private theorem iterSquareDeg_mono_p {d : ℕ} (hd : 1 ≤ d) {p₁ p₂ : ℕ} (hp : p₁ ≤ p₂) :
-    iterSquareDeg d p₁ ≤ iterSquareDeg d p₂ := by
-  obtain ⟨k, rfl⟩ := Nat.le.dest hp
-  induction k with
-  | zero => simp
-  | succ k ih =>
-    calc iterSquareDeg d p₁ ≤ iterSquareDeg d (p₁ + k) := ih (by omega)
-      _ ≤ iterSquareDeg d (p₁ + k) * iterSquareDeg d (p₁ + k) :=
-        Nat.le_mul_of_pos_right _ (iterSquareDeg_pos (by omega) _)
-
-/-- `mggNumSquarings` is antitone: larger ε → fewer squarings needed. -/
-theorem mggNumSquarings_antitone {ε₁ ε₂ : ℚ} (hε₁ : 0 < ε₁) (hε₂ : 0 < ε₂) (h : ε₁ ≤ ε₂) :
-    mggNumSquarings ε₂ hε₂ ≤ mggNumSquarings ε₁ hε₁ := by
-  unfold mggNumSquarings
-  apply Nat.clog_mono_right 2
-  apply Rat.ceilLog_mono_right
-  · rw [one_div]; exact one_lt_inv_iff₀.mpr ⟨by unfold mggBeta; norm_num, by unfold mggBeta; norm_num⟩
-  · positivity
-  · exact div_le_div_of_nonneg_left (by norm_num : (0:ℚ) ≤ 1) hε₁ h
-
-/-- Cross-bound: `ε₂ * A(ε₁,β) ≤ ε₁ * A(ε₂,β)` when `ε₁ ≤ ε₂` and `β < 1`. -/
-private theorem epsCondA_cross {ε₁ ε₂ β : ℚ} (hε₁ : 0 < ε₁) (h : ε₁ ≤ ε₂)
-    (hβ : 0 ≤ β) (hβ1 : β < 1) :
-    ε₂ * epsCondA ε₁ β ≤ ε₁ * epsCondA ε₂ β := by
-  unfold epsCondA
-  have key : ε₁ * (ε₂ ^ 2 - β ^ 2 * (1 - ε₂) ^ 2) - ε₂ * (ε₁ ^ 2 - β ^ 2 * (1 - ε₁) ^ 2) =
-    (ε₂ - ε₁) * (ε₁ * ε₂ * (1 - β ^ 2) + β ^ 2) := by ring
-  have h1 : 0 ≤ 1 - β ^ 2 := by nlinarith [sq_nonneg (1 - β)]
-  nlinarith [sq_nonneg β, mul_nonneg (mul_nonneg hε₁.le (le_trans hε₁.le h)) h1]
-
-/-- Lower bound: `A ≥ ε · β²` when `β < 1` and `β ≤ ε`. -/
-private theorem epsCondA_ge_eps_mul_sq {ε β : ℚ} (hε : 0 < ε) (hβ : 0 ≤ β) (hβ1 : β < 1)
-    (hβε : β ≤ ε) : ε * β ^ 2 ≤ epsCondA ε β := by
-  unfold epsCondA
-  suffices h : β ^ 2 * (1 - ε + ε ^ 2) ≤ ε ^ 2 by linarith
-  by_cases hε1 : ε ≤ 1
-  · have hβ2 : β ^ 2 ≤ ε ^ 2 := by nlinarith [sq_nonneg (ε - β)]
-    calc β ^ 2 * (1 - ε + ε ^ 2) ≤ ε ^ 2 * 1 :=
-          mul_le_mul hβ2 (by nlinarith) (by nlinarith [sq_nonneg (1 - ε)]) (by positivity)
-      _ = ε ^ 2 := mul_one _
-  · push_neg at hε1
-    have h1 : β ^ 2 * (1 - ε) ≤ 0 := by nlinarith [sq_nonneg β]
-    have h2 : β ^ 2 * ε ^ 2 ≤ ε ^ 2 := by
-      nlinarith [sq_nonneg (1 - β), sq_nonneg ε, sq_nonneg (ε * (1 - β))]
-    nlinarith
-
-/-- Upper bound on `mggQ0`: `Q₀ · A ≤ 3ε + A`. -/
-private theorem mggQ0_mul_le (ε : ℚ) (hε : 0 < ε) :
-    (mggQ0 ε hε : ℚ) * mggCondA ε hε ≤ 3 * ε + mggCondA ε hε := by
-  unfold mggQ0
-  have hA_pos := mggCondA_pos ε hε
-  set A := mggCondA ε hε
-  -- ⌊3ε/A⌋₊ ≤ 3ε/A, so (⌊3ε/A⌋₊ + 1) * A ≤ 3ε + A
-  have hfloor := Nat.floor_le (div_nonneg (by linarith) hA_pos.le : (0:ℚ) ≤ 3 * ε / A)
-  -- (↑⌊3ε/A⌋₊ + 1) * A = ↑⌊3ε/A⌋₊ * A + A
-  push_cast
-  nlinarith [mul_div_cancel₀ (3 * ε) (ne_of_gt hA_pos)]
-
-/-- `21 ≤ 17·(d-1)·β²` where `d = iterSq 8 p`, `β² = iterSq(7921/10000, p)`.
-    The key exponential bound ensuring `mggDepthFactor Q₀ ≤ 17·d`. -/
-private theorem depth_factor_bound (p : ℕ) :
-    (21 : ℚ) ≤ 17 * (iterSq 8 p - 1) * iterSq (7921 / 10000) p := by
-  induction p with
-  | zero => simp [iterSq]; norm_num
-  | succ p ih =>
-    simp only [iterSq]
-    set d := iterSq (8 : ℚ) p
-    set c := iterSq (7921 / 10000 : ℚ) p
-    have hd : (8 : ℚ) ≤ d := iterSq_ge_base (by norm_num) p
-    have hc_pos : (0 : ℚ) < c := by show 0 < iterSq _ p; rw [iterSq_eq_pow]; positivity
-    have hdc : (63368 / 10000 : ℚ) ≤ d * c := by
-      have h1 : iterSq (8 * (7921 / 10000) : ℚ) p = d * c := (iterSq_mul 8 (7921/10000) p).symm
-      have h2 : (8 * (7921 / 10000) : ℚ) = 63368 / 10000 := by norm_num
-      rw [h2] at h1; rw [← h1]; exact iterSq_ge_base (by norm_num) p
-    have h_dc1 : (1 : ℚ) ≤ (d + 1) * c := by nlinarith
-    have key : 17 * (d * d - 1) * (c * c) = 17 * (d - 1) * c * ((d + 1) * c) := by ring
-    nlinarith
-
-/-- `mggDepthFactor (mggQ0 ε hε) ≤ 17 · iterSquareDeg 8 (mggNumSquarings ε hε)`.
-    Chains: `Q₀·A ≤ 3ε+A` → `A ≥ ε·β²` → `21 ≤ 17·(d-1)·β²` → divide by `A > 0`. -/
-private theorem mggQ0_depth_bound (ε : ℚ) (hε : 0 < ε) :
-    mggDepthFactor (mggQ0 ε hε) ≤ 17 * iterSquareDeg 8 (mggNumSquarings ε hε) := by
-  set p := mggNumSquarings ε hε
-  set A := mggCondA ε hε
-  set Q := mggQ0 ε hε
-  set d := iterSquareDeg 8 p
-  set β := iterSq mggBeta p
-  have hA_pos := mggCondA_pos ε hε
-  have hβ_nn : 0 ≤ β := by
-    show 0 ≤ iterSq mggBeta p; rw [iterSq_eq_pow]; exact pow_nonneg mggBeta_nn _
-  have hβ1 : β < 1 := by
-    show iterSq mggBeta p < 1; rw [iterSq_eq_pow]
-    exact pow_lt_one₀ mggBeta_nn mggBeta_lt_one (by positivity)
-  have hβε : β ≤ ε := mggNumSquarings_spec ε hε
-  have hA_lb : ε * β ^ 2 ≤ A := epsCondA_ge_eps_mul_sq hε hβ_nn hβ1 hβε
-  have hQ_ub := mggQ0_mul_le ε hε
-  -- (7Q+10) * A ≤ 21ε + 17A
-  have hQA : (7 * Q + 10 : ℚ) * A ≤ 21 * ε + 17 * A := by
-    show (7 * (mggQ0 ε hε : ℚ) + 10) * A ≤ _; nlinarith
-  -- β² = iterSq(7921/10000, p)
-  have hβ2_eq : β * β = iterSq (7921 / 10000 : ℚ) p := by
-    show iterSq mggBeta p * iterSq mggBeta p = _
-    rw [iterSq_mul]; congr 1; unfold mggBeta; norm_num
-  -- (d : ℚ) = iterSq 8 p
-  have hd_eq : (d : ℚ) = iterSq 8 p := iterSquareDeg_cast 8 p
-  -- 21 ≤ 17*(d-1)*β²
-  have h_dfb := depth_factor_bound p
-  -- Chain: 21ε ≤ 17*(d-1)*ε*β² ≤ (17d-17)*A
-  have hd_pos : (0 : ℚ) < d := by exact_mod_cast iterSquareDeg_pos (by norm_num : 0 < 8) p
-  have h_21ε : 21 * ε ≤ (17 * (d : ℚ) - 17) * A := by
-    have h1 : (21 : ℚ) ≤ 17 * ((d : ℚ) - 1) * (β * β) := by rw [hβ2_eq, hd_eq]; exact h_dfb
-    have h2 : 21 * ε ≤ 17 * ((d : ℚ) - 1) * (ε * β ^ 2) := by nlinarith
-    have hfac : (0 : ℚ) ≤ 17 * ((d : ℚ) - 1) := by nlinarith
-    calc 21 * ε ≤ 17 * ((d : ℚ) - 1) * (ε * β ^ 2) := h2
-      _ ≤ 17 * ((d : ℚ) - 1) * A := by nlinarith
-      _ = (17 * (d : ℚ) - 17) * A := by ring
-  -- (7Q+10) * A ≤ 17*d*A
-  have hQdA : (7 * Q + 10 : ℚ) * A ≤ 17 * (d : ℚ) * A := by nlinarith
-  -- Divide by A > 0
-  have h_final : (7 * Q + 10 : ℚ) ≤ 17 * (d : ℚ) := le_of_mul_le_mul_right hQdA hA_pos
-  show 7 * Q + 10 ≤ 17 * d; exact_mod_cast h_final
-
-/-- Halver depth is antitone in ε: larger error tolerance → fewer squarings → less depth.
-
-    **Case `p₁ = p₂`** (same squarings): same degree `d`, and `Q₂ ≤ Q₁` via `epsCondA_cross`
-    (larger ε needs smaller Q₀ for the algebraic condition), so `d·F(Q₂) ≤ d·F(Q₁)`.
-
-    **Case `p₂ < p₁`** (fewer squarings): `F(Q₂) ≤ 17·d₂` (from `depth_factor_bound`),
-    so `halverDepth ε₂ ≤ 17·d₂² ≤ 17·d₁ ≤ halverDepth ε₁`. -/
+/-- Halver depth is antitone in `ε`: larger error tolerance needs fewer
+    halving rounds and therefore smaller depth. -/
 theorem halverDepth_antitone {ε₁ ε₂ : ℚ} (hε₁ : 0 < ε₁) (hε₂ : 0 < ε₂) (h : ε₁ ≤ ε₂) :
     halverDepth ε₂ hε₂ ≤ halverDepth ε₁ hε₁ := by
-  unfold halverDepth
-  set p₁ := mggNumSquarings ε₁ hε₁
-  set p₂ := mggNumSquarings ε₂ hε₂
-  set d₁ := iterSquareDeg 8 p₁
-  set d₂ := iterSquareDeg 8 p₂
-  have hp : p₂ ≤ p₁ := mggNumSquarings_antitone hε₁ hε₂ h
-  have hd₁_pos : 0 < d₁ := iterSquareDeg_pos (by omega) p₁
-  rcases Nat.eq_or_lt_of_le hp with heq | hlt
-  · -- Case p₂ = p₁: same β, show Q₂ ≤ Q₁ via epsCondA_cross
-    have hd_eq : d₂ = d₁ := by show iterSquareDeg 8 p₂ = iterSquareDeg 8 p₁; rw [heq]
-    set β := iterSq mggBeta p₁
-    have hβ_nn : 0 ≤ β := by show 0 ≤ iterSq mggBeta p₁; rw [iterSq_eq_pow]; exact pow_nonneg mggBeta_nn _
-    have hβ1 : β < 1 := by show iterSq mggBeta p₁ < 1; rw [iterSq_eq_pow]; exact pow_lt_one₀ mggBeta_nn mggBeta_lt_one (by positivity)
-    have hA₁_pos := mggCondA_pos ε₁ hε₁
-    have hA₂_pos := mggCondA_pos ε₂ hε₂
-    -- mggCondA ε₁ hε₁ = epsCondA ε₁ β since p₁ = p₂ → same β
-    have hA₁_eq : mggCondA ε₁ hε₁ = epsCondA ε₁ β := rfl
-    have hA₂_eq : mggCondA ε₂ hε₂ = epsCondA ε₂ (iterSq mggBeta p₂) := rfl
-    have hβ_eq : iterSq mggBeta p₂ = β := by rw [heq]
-    rw [hβ_eq] at hA₂_eq
-    -- epsCondA_cross: ε₂ * epsCondA ε₁ β ≤ ε₁ * epsCondA ε₂ β
-    have hcross := epsCondA_cross hε₁ h hβ_nn hβ1
-    -- 3ε₂/A₂ ≤ 3ε₁/A₁
-    have hQ : mggQ0 ε₂ hε₂ ≤ mggQ0 ε₁ hε₁ := by
-      unfold mggQ0
-      apply Nat.add_le_add_right
-      apply Nat.floor_le_floor
-      rw [hA₁_eq, hA₂_eq]
-      have hA₁ : (0 : ℚ) < epsCondA ε₁ β := by rw [← hA₁_eq]; exact hA₁_pos
-      have hA₂ : (0 : ℚ) < epsCondA ε₂ β := by rw [← hA₂_eq]; exact hA₂_pos
-      rw [div_le_div_iff₀ hA₂ hA₁]
-      linarith
-    calc d₂ * mggDepthFactor (mggQ0 ε₂ hε₂)
-        ≤ d₁ * mggDepthFactor (mggQ0 ε₂ hε₂) :=
-          Nat.mul_le_mul_right _ (by omega)
-      _ ≤ d₁ * mggDepthFactor (mggQ0 ε₁ hε₁) := by
-          apply Nat.mul_le_mul_left; unfold mggDepthFactor; omega
-  · -- Case p₂ < p₁: F(Q₂) ≤ 17·d₂, so d₂·F(Q₂) ≤ 17·d₂² ≤ 17·d₁ ≤ d₁·F(Q₁)
-    have hF := mggQ0_depth_bound ε₂ hε₂
-    have hd₂_pos : 0 < d₂ := iterSquareDeg_pos (by omega) p₂
-    have h_sq : d₂ * d₂ ≤ d₁ := by
-      show iterSquareDeg 8 p₂ * iterSquareDeg 8 p₂ ≤ iterSquareDeg 8 p₁
-      change iterSquareDeg 8 (p₂ + 1) ≤ iterSquareDeg 8 p₁
-      exact iterSquareDeg_mono_p (by omega) hlt
-    have hQ₁ := mggQ0_pos ε₁ hε₁
-    calc d₂ * mggDepthFactor (mggQ0 ε₂ hε₂)
-        ≤ d₂ * (17 * d₂) := Nat.mul_le_mul_left _ hF
-      _ = 17 * (d₂ * d₂) := by ring
-      _ ≤ 17 * d₁ := Nat.mul_le_mul_left _ h_sq
-      _ ≤ d₁ * mggDepthFactor (mggQ0 ε₁ hε₁) := by
-          unfold mggDepthFactor; nlinarith
+  unfold halverDepth extraHalvings
+  apply Nat.mul_le_mul_left
+  apply Nat.pow_le_pow_right (by omega)
+  apply Nat.clog_mono_right 2
+  apply Nat.ceil_mono
+  exact div_le_div_of_nonneg_left (by norm_num) hε₁ h
 
 end
