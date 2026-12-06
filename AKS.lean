@@ -41,6 +41,9 @@ import AKS.Separator.General
 import AKS.Separator.SepProof
 import AKS.Separator.Axioms
 import AKS.Halver.Quotient
+import AKS.Halver.BoolCount
+import AKS.Halver.Brickwork
+import AKS.Halver.Amplify
 import AKS.Halver.General
 import AKS.Halver.Axioms
 import AKS.Bags.Params

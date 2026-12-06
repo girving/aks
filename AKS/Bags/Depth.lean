@@ -450,9 +450,9 @@ theorem seiferasNetwork_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) :
 /-! **Concrete Depth Bound** -/
 
 /-- Concrete bound on `seiferasParams.depth` -/
-theorem seiferasParams_depth_le : seiferasParams.depth ≤ 141 * 10 ^ 62 := by decide +kernel
+theorem seiferasParams_depth_le : seiferasParams.depth ≤ 901 * 10 ^ 8 := by decide +kernel
 
 /-- Our concrete bound is sharp -/
-theorem le_seiferasParams_depth : 140 * 10 ^ 62 ≤ seiferasParams.depth := by decide +kernel
+theorem le_seiferasParams_depth : 900 * 10 ^ 8 ≤ seiferasParams.depth := by decide +kernel
 
 end

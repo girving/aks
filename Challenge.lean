@@ -68,5 +68,5 @@ def ComparatorNetwork.Sorts {n : ℕ} (net : ComparatorNetwork n) : Prop :=
 
 /-- Efficient networks exist -/
 theorem networks_exist (n : ℕ) : ∃ net : ComparatorNetwork n, net.Sorts ∧
-    net.depth ≤ 141 * 10 ^ 62 * Nat.clog 2 n ∧
-    net.size ≤ 705 * 10 ^ 61 * n * Nat.clog 2 n := sorry
+    net.depth ≤ 901 * 10 ^ 8 * Nat.clog 2 n ∧
+    net.size ≤ 4505 * 10 ^ 7 * n * Nat.clog 2 n := sorry

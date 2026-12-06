@@ -21,11 +21,11 @@ theorem network_sorts (n : ℕ) : (network n).Sorts
 
 /-- Our network has `O(log n)` depth -/
 theorem network_depth_le (n : ℕ) :
-    (network n).depth ≤ 141 * 10 ^ 62 * Nat.clog 2 n
+    (network n).depth ≤ 901 * 10 ^ 8 * Nat.clog 2 n
 
 /-- Our network has `O(n log n)` size -/
 theorem network_size_le (n : ℕ) :
-    (network n).size ≤ 705 * 10 ^ 61 * n * Nat.clog 2 n
+    (network n).size ≤ 4505 * 10 ^ 7 * n * Nat.clog 2 n
 ```
 
 The sorting network is a computable `def`, and the gate structure is computable in polylog parallel
@@ -50,8 +50,9 @@ The construction follows three papers:
 The key proof path is:
 
 ```
-MGG expander → repeated squaring → ε-halvers (via Tanner bound + expander mixing lemma)
-    → (γ,ε)-separators (prefix-doubling) → bag-tree sorting → O(log n) depth
+MGG expander (degree 8, zero squaring) → base (48/100)-halver (via Tanner bound + expander mixing lemma)
+    → coarse-to-fine brickwork halver amplification → (γ,ε)-separators (prefix-doubling)
+    → bag-tree sorting → O(log n) depth
 ```
 
 Batcher's bitonic sort ([`Bitonic/`](AKS/Bitonic/)) handles inputs smaller than 1024,
@@ -59,23 +60,28 @@ and is used as a finish-up step after bag-tree sorting.
 
 ## Depth constants
 
-The depth bound is `(network n).depth ≤ C · ⌈log₂ n⌉` where C is a computable constant.
-The current value is astronomically large:
+The depth bound is `(network n).depth ≤ C · ⌈log₂ n⌉` where C is a computable constant:
 
-1. **6 March 2026**: C ≈ 1.41 × 10⁶⁴ (initial proof, unoptimised MGG path)
+1. **6 March 2026**: C ≈ 1.41 × 10⁶⁴ (initial proof, unoptimised MGG path with 6 graph squarings)
+2. **Coarse-to-fine brickwork halver amplification**: C ≈ 9.01 × 10¹⁰ (~1.56 × 10⁵³× reduction;
+   unsquared degree-8 MGG base (48/100)-halver of depth 880, amplified to ε = 1/800 via 3-shot
+   coarse-to-fine brickwork and 3-step exact-divisibility wrapper in
+   [`AKS/Halver/BoolCount.lean`](AKS/Halver/BoolCount.lean),
+   [`AKS/Halver/Brickwork.lean`](AKS/Halver/Brickwork.lean), and
+   [`AKS/Halver/Amplify.lean`](AKS/Halver/Amplify.lean))
 
-The large constant comes from **repeated graph squaring**: the MGG expander has spectral
-gap ≤ 5√2/8 ≈ 0.884, which is too weak for direct use as a halver. We square the graph
-6 times to bring the gap below the ε threshold, producing a graph of degree
-8^(2⁶) = 8⁶⁴ ≈ 6.3 × 10⁵⁷. The halver depth scales with this degree.
-Better base expanders or tighter spectral bounds would dramatically reduce C.
+The original constant came from **repeated graph squaring** (6 squarings to degree 8⁶⁴ ≈ 6.3 × 10⁵⁷).
+With coarse-to-fine brickwork amplification, **zero** graph squarings are needed — the unsquared
+degree-8 MGG graph already enters the `ε < 1/2` amplification regime (`ε₀ = 48/100`, depth 880), and
+the remaining constant comes from the 3-shot brickwork depth (286,014,960), exact-divisibility
+wrapper (3×), prefix-doubling separator factor (15), and Seiferas stage factor (7).
 
 ## Contributions welcome
 
 There are several paths to improving the constant:
 
-- Better spectral gap bound for MGG (the 5√2/8 bound is loose)
-- Fewer squarings via a tighter Tanner bound or better ε parameters
+- Better spectral gap bound for MGG (the 5√2/8 bound is loose), reducing the base halver error `ε₀` and brickwork depth
+- Tighter base halver or fewer brickwork rounds via a stronger expander or tighter Tanner bound
 - Optimising the Seiferas parameters (γ, ε, ν, A)
 - Paterson's (1990) construction achieves depth < 6100 log n; Seiferas claims ~49 log n
 
@@ -86,13 +92,13 @@ Other extensions:
 ## Directory structure
 
 ```
-AKS/                    Main formalisation (68 Lean files)
+AKS/                    Main formalisation (77 Lean files)
   Seiferas.lean         Top-level assembly: network, network_sorts, network_depth_le
   Sort/                 Comparator networks, 0-1 principle, monotonicity
   Bitonic/              Batcher's bitonic sort (small inputs)
   Graph/                Regular graphs, spectral gap, squaring, contraction
   MGG/                  Margulis–Gabber–Galil 8-regular expander
-  Halver/               ε-halvers: Tanner bound, expander mixing, MGG→halver bridge
+  Halver/               ε-halvers: Tanner bound, expander mixing, brickwork amplification, MGG→halver bridge
   Separator/            (γ,ε)-separators: prefix-doubling construction from halvers
   Bags/                 Bag-tree sorting: network, sizes, stranger bounds, depth
   ZigZag/               Zig-zag product, RVW inequality (not used in main path)
