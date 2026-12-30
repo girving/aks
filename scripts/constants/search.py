@@ -3,10 +3,10 @@ smallest depth constant C in `depth ≤ C · ⌈log₂ n⌉`.
 
 Model (see docs/constants.md):
   C ≈ L · S,  L = ln(2A) / ln(1/ν)  (stages per level; Lean currently uses ⌈L⌉)
-  S = (K + 2) · H(ε₀)    separator depth after the recount, K = numSepLevels(γ) + 1
-  ε₀ = ε / (K + 1)       per-halver error (sepTotalLayers = K + 1)
+  S = (L + 1) · H(ε₀)    separator depth, L = sepLevels(γ): least L with 2^(L+1) γ > 1
+  ε₀ = ε / (L + 1)       per-halver error
   H(ε₀) = min over LPS configs (p, T, a, s) of s(s+1)/2 + T · Σ_{i≤l} min(a+i, s)
-Constraints are the `Params` fields of AKS/Bags/Params.lean; `hA2_le` optional.
+Constraints are the `Params` fields of AKS/Bags/Params.lean (with `νA ≥ 9/2`).
 """
 import math, sys, itertools
 import numpy as np
@@ -54,20 +54,15 @@ def H(eps0):
     i = np.searchsorted(FE, eps0, side='right') - 1
     return np.where(i >= 0, FD[np.maximum(i, 0)], 10 ** 9)
 
-def nsl(g):          # numSepLevels
-    c = math.ceil(1 / (2 * g))
-    return 0 if c <= 1 else math.ceil(math.log2(c))
-
-def search(needA2=True, needCbound=True):
+def search():
+    """Separator with `L = sepLevels γ` prefix/suffix levels: `L + 1` halver layers,
+    `ε₀ = ε / (L + 1)`, where `sepLevels γ` is the least `L` with `2^(L+1) γ > 1`."""
     best = []
-    for A in np.concatenate([np.arange(3, 60, 0.125), np.arange(60, 700, 1.0)]):
-        if needCbound and 6 * A / 4 > 1024: continue
-        for K in range(2, 30):
-            # γ with numSepLevels(γ) = K-1:  2^-K ≤ γ < 2^-(K-1)  (roughly)
-            gs = np.geomspace(2.0 ** -K, 2.0 ** -(K - 1) * 0.9999, 48)
-            if needA2: gs = gs[gs * A * A >= 1]
+    for A in np.concatenate([np.arange(3, 60, 0.0625), np.arange(60, 700, 1.0)]):
+        if 6 * A / 4 > 1024: continue
+        for L in range(1, 30):
+            gs = np.geomspace(2.0 ** -(L + 1) * 1.0001, 2.0 ** -L, 64)
             gs = gs[gs <= 0.5]
-            if len(gs) == 0: continue
             es = np.geomspace(1e-6, 0.5 / A, 400)
             G, Ee = np.meshgrid(gs, es)
             x = 2 * Ee * A
@@ -75,18 +70,17 @@ def search(needA2=True, needCbound=True):
             nu = np.maximum.reduce([
                 4 * G * A + 5 / (2 * A),
                 2 * A * Ee + 1 / A,
+                np.full_like(G, 4.5 / A),
                 (2 * Ee * A + Ee / A + Ee / (2 * A * G) + 2 * Ee * A / np.where(ok, 1 - x * x, 1)
                  + 2 / (G * (8 * A ** 3 - 2 * A)) + 1 / A)])
-            if not needA2:   # replacement for γA² ≥ 1 in the leaf-children slack: νA ≥ 9/2
-                nu = np.maximum(nu, 4.5 / A)
             ok &= nu < 1
-            L = np.log(2 * A) / np.log(1 / np.where(ok, nu, 0.5))
-            Hs = H(Ee / (K + 1))
-            S = (K + 2) * Hs
-            C = np.where(ok, L * S, np.inf)
+            Lst = np.log(2 * A) / np.log(1 / np.where(ok, nu, 0.5))
+            Hs = H(Ee / (L + 1))
+            S = (L + 1) * Hs
+            C = np.where(ok, Lst * S, np.inf)
             i = np.unravel_index(np.argmin(C), C.shape)
             if np.isfinite(C[i]):
-                best.append((C[i], math.ceil(L[i]) * S[i], A, K, G[i], Ee[i], nu[i], L[i], Hs[i]))
+                best.append((C[i], A, L, G[i], Ee[i], nu[i], Lst[i], Hs[i]))
     best.sort()
     return best
 
@@ -94,11 +88,5 @@ if __name__ == '__main__':
     print('halver frontier (ε₀, depth, p, T, a, s, Jmax):')
     for c in FRONT[-40:]: print('  %.3g %d %s' % (c[0], c[1], c[2:]))
     print('current check: H(1/800) =', H(1 / 800))
-    for flags in [(True, True), (False, True)]:
-        r = search(*flags)
-        r2 = sorted(r, key=lambda row: row[1])
-        print('best with ⌈L⌉:', ['%.0f A=%g K=%d γ=%.3g ε=%.3g' % (x[1], x[2], x[3], x[4], x[5]) for x in r2[:3]])
-        print('\nhA2_le=%s hC_bound=%s: best C (real L), C with ⌈L⌉' % flags)
-        seen = set()
-        for row in r[:12]:
-            print('  C=%.0f  C⌈L⌉=%.0f  A=%g K=%d γ=%.3g ε=%.3g ν=%.4f L=%.3f H=%d' % row)
+    for row in search()[:15]:
+        print('  C=%.0f  A=%g L=%d γ=%.5g ε=%.4g ν=%.4f stages=%.4f H=%d' % row)
