@@ -36,6 +36,10 @@ def ComparatorNetwork.restrictWires {n : ℕ} (net : ComparatorNetwork n)
     (m : ℕ) (_hm : m ≤ n) : ComparatorNetwork m :=
   ⟨net.comparators.filterMap (restrictFilter m)⟩
 
+theorem restrictWires_size_le {n : ℕ} (net : ComparatorNetwork n) (m : ℕ) (hm : m ≤ n) :
+    (net.restrictWires m hm).size ≤ net.size :=
+  List.length_filterMap_le _ _
+
 /-! **Depth bound** -/
 
 /-- Depth invariant: restricted wire times ≤ original wire times at

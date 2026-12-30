@@ -25,8 +25,14 @@ theorem network_depth_le (n : ℕ) :
 
 /-- Our network has `O(n log n)` size -/
 theorem network_size_le (n : ℕ) :
-    (network n).size ≤ 36020 * n * Nat.clog 2 n
+    (network n).size ≤ 24019 * n * Nat.clog 2 n
 ```
+
+The size bound counts comparators directly rather than deriving size from depth, which would
+give `36020`: each separator has at most `5` halvers' worth of comparators on its wires, against
+the `15` halver layers in its depth. For `n = 2^k`, `network_size_le_pow2` gives
+`2 · size ≤ (24010 k + 9) n`, about `12005 n log₂ n`; other `n` pay up to a factor `2` for
+building on `2^⌈log₂ n⌉` wires.
 
 The sorting network is a computable `def`, and the gate structure is computable in polylog parallel
 depth ([NC](https://en.wikipedia.org/wiki/NC_(complexity))), though we do not yet prove this.
