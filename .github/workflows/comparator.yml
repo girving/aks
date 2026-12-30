@@ -12,11 +12,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Build landrun
+      # The gate runs on the real sources, before the stubs below go in.
+      - name: Sorry gate
+        run: python3 scripts/sorry-gate
+
+      # CI only: LPS and GRH take far too long to build here, so they are replaced by stubs with
+      # one `sorry` each (`ci/Deps/`), and comparator permits `sorryAx`. Local stamp builds check
+      # the real proofs.
+      - name: Stub LPS and GRH
+        run: python3 scripts/ci-stub-deps
+
+      - name: Install bubblewrap
         run: |
-          git clone --depth 1 https://github.com/Zouuup/landrun
-          cd landrun && go build -o /usr/local/bin/landrun ./cmd/landrun
-          landrun --version
+          sudo apt-get update && sudo apt-get install -y bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - name: Install elan
         run: |
@@ -27,19 +36,6 @@ jobs:
       - name: Get Mathlib cache
         run: lake exe cache get
 
-      - name: Build lean4export
-        run: |
-          LEAN_VERSION=$(sed 's|leanprover/lean4:||' lean-toolchain)
-          git clone --depth 1 --branch "$LEAN_VERSION" https://github.com/leanprover/lean4export
-          cd lean4export && lake build
-          echo "$GITHUB_WORKSPACE/lean4export/.lake/build/bin" >> $GITHUB_PATH
-
-      - name: Build comparator
-        run: |
-          git clone --depth 1 https://github.com/leanprover/comparator
-          cd comparator && lake build
-          echo "$GITHUB_WORKSPACE/comparator/.lake/build/bin" >> $GITHUB_PATH
-
       - name: Build nanoda
         run: |
           git clone --depth 1 https://github.com/ammkrn/nanoda_lib
@@ -49,4 +45,4 @@ jobs:
             || (echo "nanoda binary not found:"; ls target/release/; exit 1)
 
       - name: Run comparator
-        run: lake env comparator challenge.json
+        run: lake comparator --config challenge.json

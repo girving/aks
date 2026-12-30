@@ -159,6 +159,8 @@ One file per heavy input, and the only files that may import one (`scripts/sorry
 
 `AKS.lean` does not import these yet: nothing uses them, and plain `lake build` would compile all of LPS. Build them with stamp.
 
+**GitHub CI stubs them.** `scripts/ci-stub-deps` (refuses to run outside GitHub Actions) swaps in `ci/Deps/LPS.lean` and `ci/Deps/GRH.lean`, with the same definitions and one `sorry` each, drops the two packages from `lakefile.toml`/`lake-manifest.json`, and lets the comparator job permit `sorryAx` and judge `AKS.Seiferas`. The sorry gate runs on the real sources first. Keep the stubs' statements in step with the real files.
+
 ### `AKS/Cert/` — Certificate Bridge Infrastructure
 Walk bound theory, bridge proofs, and imperative checker equivalences. See [`docs/certificate-bridge.md`](docs/certificate-bridge.md).
 

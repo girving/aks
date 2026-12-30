@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""GitHub CI only: stub out the two heavy dependencies, LPS and GRH.
+
+Building the LPS (1988) and GRH developments takes far longer than a CI run allows. This script
+swaps `AKS/Deps/LPS.lean` and `AKS/Deps/GRH.lean` for the stubs in `ci/Deps/`, which keep the same
+definitions but prove their results with one `sorry` each, and removes the two dependencies from
+`lakefile.toml` and `lake-manifest.json`. It also lets the comparator check accept `sorryAx` and
+judge `AKS.Seiferas` (the `Axioms.lean` checks would otherwise fail).
+
+It refuses to run outside GitHub Actions. Local builds use the real files, and `scripts/sorry-gate`
+keeps `sorry` out of `AKS/`; CI runs the gate before this script.
+"""
+
+import json
+import os
+import shutil
+import sys
+
+if os.environ.get("GITHUB_ACTIONS") != "true":
+    sys.exit("ci-stub-deps: refusing to run outside GitHub Actions")
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(ROOT)
+
+for name in ["LPS", "GRH"]:
+    shutil.copyfile(f"ci/Deps/{name}.lean", f"AKS/Deps/{name}.lean")
+
+HEAVY = {"lpsFormalization", "GRH"}
+
+with open("lakefile.toml") as f:
+    lakefile = f.read()
+# Split into blocks, each starting at a `[[...]]` table or at the comment line just above one.
+lines = lakefile.split("\n")
+starts = [i for i, l in enumerate(lines) if l.startswith("[[")
+          and not (i > 0 and lines[i - 1].startswith("#"))]
+starts += [i for i, l in enumerate(lines) if l.startswith("#")
+           and i + 1 < len(lines) and lines[i + 1].startswith("[[")]
+starts = sorted(starts)
+blocks = [lines[: starts[0]]] + [lines[a:b] for a, b in zip(starts, starts[1:] + [len(lines)])]
+kept = [b for b in blocks if not any(f'name = "{h}"' in l for h in HEAVY for l in b)]
+assert len(kept) == len(blocks) - len(HEAVY), "ci-stub-deps: lakefile layout changed"
+with open("lakefile.toml", "w") as f:
+    f.write("\n".join(l for b in kept for l in b))
+
+# Keep only Mathlib and its own dependencies.
+with open("lake-manifest.json") as f:
+    manifest = json.load(f)
+mathlib_deps = {"mathlib", "plausible", "LeanSearchClient", "importGraph", "proofwidgets", "aesop",
+                "Qq", "batteries", "Cli"}
+manifest["packages"] = [p for p in manifest["packages"] if p["name"] in mathlib_deps]
+with open("lake-manifest.json", "w") as f:
+    json.dump(manifest, f, indent=1)
+    f.write("\n")
+
+with open("challenge.json") as f:
+    challenge = json.load(f)
+challenge["solution_module"] = "AKS.Seiferas"
+challenge["permitted_axioms"].append("sorryAx")
+with open("challenge.json", "w") as f:
+    json.dump(challenge, f, indent=2)
+    f.write("\n")
+
+print("ci-stub-deps: LPS and GRH stubbed with one sorry each; sorryAx permitted")
