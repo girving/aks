@@ -33,7 +33,7 @@ public import AKS.Separator.General
     Equals the depth of the underlying separator construction,
     independent of `k` and the number of wires. -/
 def stageDepth (p : Params) : ℕ :=
-  separatorDepth p.γ p.ε (sepLevels p.γ) p.hε_pos
+  p.sep.depth
 
 /-! **numStages Bound** -/
 
@@ -131,25 +131,25 @@ theorem bag_wire_count_le_capacity (p : Params) (k : ℕ) (hk : 10 ≤ k)
 
 /-! **Per-bag depth bound** -/
 
-/-- Each bag's scatter-embedded separator has depth ≤ `separatorDepth γₑ ε`. -/
+/-- Each bag's scatter-embedded separator has depth ≤ `p.sep.depth`. -/
 theorem built_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ) (ht : t ≤ numStages p k)
     (b : Bag k) :
     let pl := (stages p k t).value
     let regs := pl.regs b
     let γₑ := effectiveGamma p.γ (capacity p k t b.l) (2 * (regs.card / 2))
-    (separateAndSplit γₑ p.ε (sepLevels p.γ) p.hε_pos regs
+    (separateAndSplit p.sep.net γₑ regs
       (fringe p k t b.l regs.card)).net.depth ≤ stageDepth p := by
   intro pl regs γₑ
-  show (⟨((separatorNet γₑ p.ε (sepLevels p.γ) p.hε_pos (regs.card / 2)).scatterEmbed
+  show (⟨((p.sep.net γₑ (regs.card / 2)).scatterEmbed
     (2 ^ k) _).comparators ++ []⟩ : ComparatorNetwork (2 ^ k)).depth ≤ _
   rw [List.append_nil]
-  calc (((separatorNet γₑ p.ε (sepLevels p.γ) p.hε_pos (regs.card / 2)).scatterEmbed
+  calc (((p.sep.net γₑ (regs.card / 2)).scatterEmbed
         (2 ^ k) _)).depth
-      ≤ (separatorNet γₑ p.ε (sepLevels p.γ) p.hε_pos (regs.card / 2)).depth :=
+      ≤ (p.sep.net γₑ (regs.card / 2)).depth :=
         depth_scatterEmbed_le _ _ _
-    _ ≤ separatorDepth p.γ p.ε (sepLevels p.γ) p.hε_pos :=
-        separatorNet_depth_le p.hε_pos (effectiveGamma_ge_gamma p.γ _ p.hγ_pos _
-          (bag_wire_count_le_capacity p k hk t ht b)) (one_lt_pow_sepLevels p.hγ_pos) _
+    _ ≤ p.sep.depth :=
+        p.sep.depth_le _ (effectiveGamma_ge_gamma p.γ _ p.hγ_pos _
+          (bag_wire_count_le_capacity p k hk t ht b)) _
 
 /-! **Wire disjointness between bags** -/
 
@@ -176,14 +176,14 @@ theorem stage_comparators_subset (p : Params) {k : ℕ} (pl : Placement k)
     (hc : c ∈ ((fun b ↦
       let regs := pl.regs b
       let γₑ := effectiveGamma p.γ (capacity p k t b.l) (2 * (regs.card / 2))
-      (separateAndSplit γₑ p.ε (sepLevels p.γ) p.hε_pos
+      (separateAndSplit p.sep.net γₑ
         regs (fringe p k t b.l regs.card)).net) a).comparators) :
     c.i ∈ (pl.regs a : Set (Fin (2 ^ k))) ∧
     c.j ∈ (pl.regs a : Set (Fin (2 ^ k))) := by
   -- (built a).net.comparators = scatter-embedded comparators ++ []
   simp only at hc
-  rw [show (separateAndSplit _ _ _ _ _ _).net.comparators =
-    ((separatorNet _ _ _ _ _).scatterEmbed _ _).comparators ++ [] from rfl] at hc
+  rw [show (separateAndSplit _ _ _ _).net.comparators =
+    ((p.sep.net _ _).scatterEmbed _ _).comparators ++ [] from rfl] at hc
   rw [List.append_nil] at hc
   have ⟨hi, hj⟩ := scatterEmbed_wire_mem _ _ c hc
   exact ⟨separate_emb_range_subset _ hi, separate_emb_range_subset _ hj⟩
@@ -195,7 +195,7 @@ theorem stage_comparators_subset (p : Params) {k : ℕ} (pl : Placement k)
     Within a stage, each bag's separator is scatter-embedded into disjoint
     wire subsets (by `Placement.disjoint`), so all bag separators execute
     in parallel via `depth_flatMap_disjoint`. Each individual separator has
-    depth ≤ `separatorDepth` by `separatorNet_depth_le` + `depth_scatterEmbed_le`. -/
+    depth ≤ `p.sep.depth` by `SepNets.depth_le` + `depth_scatterEmbed_le`. -/
 theorem stage_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
     (ht : t ≤ numStages p k) :
     (stage p (stages p k t).value t).net.depth ≤ stageDepth p := by
@@ -203,7 +203,7 @@ theorem stage_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
   let built : Bag k → Build (2 ^ k) (BagSplit k) := fun b ↦
     let regs := pl.regs b
     let γₑ := effectiveGamma p.γ (capacity p k t b.l) (2 * (regs.card / 2))
-    separateAndSplit γₑ p.ε (sepLevels p.γ) p.hε_pos
+    separateAndSplit p.sep.net γₑ
       regs (fringe p k t b.l regs.card)
   -- Step 1: strip trailing [] from Build.emit >>= return
   have h1 : (stage p pl t).net.depth ≤
@@ -461,11 +461,11 @@ theorem seiferasNetwork_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (hS : 6 
 
 /-- The exact value of `seiferasParams.depth`: `⌈(1300/383) · 8 · 789⌉`, i.e. `1300/383` stages
     per level, each of `8` halver layers of depth `789` (`ε₀ = 1/2025`). -/
-theorem seiferasParams_depth_eq : seiferasParams.depth = 21425 := by decide +kernel
+theorem seiferasParams_depth_eq : seiferasParams.depth = 3460 := by decide +kernel
 
 theorem seiferasParams_stageDepth : 6 ≤ stageDepth seiferasParams := by decide +kernel
 
 /-- Concrete bound on `seiferasParams.depth` -/
-theorem seiferasParams_depth_le : seiferasParams.depth ≤ 21425 := seiferasParams_depth_eq.le
+theorem seiferasParams_depth_le : seiferasParams.depth ≤ 3460 := seiferasParams_depth_eq.le
 
 end

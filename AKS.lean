@@ -57,6 +57,7 @@ import AKS.Bags.Source3
 import AKS.Bags.Strange
 import AKS.Bags.Sorts
 import AKS.Bags.Depth
+import AKS.Bags.Size
 import AKS.MGG.Defs
 import AKS.MGG.DFT
 import AKS.MGG.WalkExpansion

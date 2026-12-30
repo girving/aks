@@ -21,17 +21,14 @@ theorem network_sorts (n : ℕ) : (network n).Sorts
 
 /-- Our network has `O(log n)` depth -/
 theorem network_depth_le (n : ℕ) :
-    (network n).depth ≤ 21425 * Nat.clog 2 n
+    (network n).depth ≤ 3460 * Nat.clog 2 n
 
 /-- Our network has `O(n log n)` size -/
 theorem network_size_le (n : ℕ) :
-    (network n).size ≤ 10713 * n * Nat.clog 2 n
+    (network n).size ≤ 1730 * n * Nat.clog 2 n
 ```
 
-The size bound counts comparators directly: each separator has at most `4` halvers' worth of
-comparators on its wires, against the `8` halver layers in its depth. For `n = 2^k`,
-`network_size_le_pow2` gives `2 · size ≤ 10713 k n`; other `n` pay up to a factor `2` for building
-on `2^⌈log₂ n⌉` wires.
+The size bound is `n/2` times the depth bound: each layer has at most `n/2` comparators.
 
 The sorting network is a computable `def`, and the gate structure is computable in polylog parallel
 depth ([NC](https://en.wikipedia.org/wiki/NC_(complexity))), though we do not yet prove this.
@@ -76,8 +73,9 @@ The depth bound is `(network n).depth ≤ C · ⌈log₂ n⌉` where C is a comp
 1. **6 March 2026**: C ≈ 1.41 × 10⁶⁴ (initial proof, unoptimised MGG path)
 2. **30 December 2026**: C = 72039 (LPS Ramanujan graphs and block halvers)
 3. **30 December 2026**: C = 26730 (Seiferas parameters retuned with the halvers)
-4. **30 December 2026**: C = 24057 (separators with disjoint prefix and suffix halvers)
-5. **30 December 2026**: C = 21425 (parameters retuned for the new separator)
+4. **31 December 2026**: C = 24057 (separators with disjoint prefix and suffix halvers)
+5. **31 December 2026**: C = 21425 (parameters retuned for the new separator)
+6. **31 December 2026**: C = 3460 (separators made directly from one LPS block network)
 
 The first constant came from **repeated graph squaring**: the MGG expander has spectral
 gap ≤ 5√2/8 ≈ 0.884, too weak for direct use as a halver, so we squared it 6 times,
@@ -118,6 +116,16 @@ halver at error `1/2025`, and `ν = 3983/10000` gives `1300/383 ≈ 3.39` stages
 `⌈(1300/383) · 8 · 789⌉ = 21425`. The stage ratio rises slightly, so the size constant moves
 from `10692` to `10713`.
 
+The sixth constant replaces the separator's chain of halvers with a single block network. The
+expander mixing argument behind the block halver works at any threshold `γ`, not just `1/2`:
+the same network of sorted runs merged along the graph's edges is a `(γ, ε)`-separator once
+`(1 − γ) β^{2T} + 4ε(Tδ + σ) ≤ 4ε²γ`, where `β` is the graph's spectral bound. A separator then
+costs one block network instead of `8` halvers, and `γ` and `ε` cost only logarithmically.
+With `p = 241`, `4` merge rounds and runs of up to `2^19` wires, one network has depth `1130`
+and is a `(γ, 347/100000)`-separator for every `γ ≥ 1/342`. With `A = 209/16` and
+`ν = 689/2000` the bag tree takes `297/97 ≈ 3.06` stages per level:
+`⌈(297/97) · 1130⌉ = 3460`.
+
 The halver's depth is all Batcher sorting and merging inside blocks: the expander's edges cost
 nothing, and the block size depends on `ε`, not on `n`.
 
@@ -134,8 +142,8 @@ There are several paths to improving the constant:
 
 - Cheaper sorting and merging inside the halver's blocks, which is all of its depth
 - Generalising the bag tree to any `n`, instead of building on `2^⌈log₂ n⌉` wires
-- Splitting the error unequally across a separator's halver layers
-- A separator built directly from blocks and an expander, rather than from `8` halvers
+- Merging only enough to balance each block in the intermediate rounds, rather than fully sorting
+- Removing the two extra terms in the bag tree's `j = 1` constraint, which are not in the paper
 - Paterson's (1990) construction achieves depth < 6100 log n; Seiferas claims ~49 log n
 
 Other extensions:

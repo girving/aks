@@ -27,7 +27,8 @@ constraints (`AKS/Bags/Params.lean`).
 | + drop `γA² ≥ 1` (needs `νA ≥ 9/2`, convergence tweak), real L | ≈ 26,700 |
 | Proved in Lean (`f63e42d`) | 26730 |
 | Separator with disjoint prefix and suffix halvers (10 → L + 1 = 9 layers) | 24057 |
-| Retuned for the new separator: `γ = 1/255`, `L = 7`, 8 layers | **21425** |
+| Retuned for the new separator: `γ = 1/255`, `L = 7`, 8 layers | 21425 |
+| Direct block separator (idea 5): one LPS block network per separator | **3460** |
 
 Proved parameters: `A = 91/8, γ = 1/256, ε = 1/225, ν = 497/1250`, stages per level
 `sa/sb = 1223/361 ≈ 3.388` (`L = 3.38776`); `K = 8`, `ε₀ = 1/2025`; halver `LPS.cfg2025`:
@@ -141,4 +142,17 @@ Generalizing `excess_shift_le` from threshold `1/2` to `γ` (take `s = γ − p 
 
 with the halver's `β^{2T} + 8ε(Tδ+σ) ≤ 4ε²` as `γ = 1/2`. It is then also an `ε`-halver.
 Search: `scripts/constants/direct.py`.
+
+Done. Lean: `block_excess_le_gen` (`BlockMixing.lean`), the padded version
+(`BlockPadMixing.lean`), `blockNet_isSeparator` / `padNet_isSeparator` (`BlockSep.lean`,
+`BlockPadSep.lean`), `LPS.halver_window_isSeparator` (`LPSSep.lean`), and the size-fitted family
+`LPS.SepCfg.nets : SepNets γmin ε` (`BlockFamily.lean`), which sorts below `γmin` and below the
+size threshold. The bag tree takes its separators from `Params.sep : SepNets γ ε`.
+
+Exact search: `scripts/constants/block.py` (float scan over all LPS configs, then exact rationals
+with `exact_near`). Optimum `p = 241, T = 4, a = 19, l = 8`, `Jlo = 516017`, depth `1130`;
+`γ = 1/342, ε = 347/100000, A = 209/16, ν = 689/2000, sa/sb = 297/97`,
+`C = ⌈297 · 1130 / 97⌉ = 3460` (float optimum ≈ 3459). Runner-ups: `p = 509, T = 4, a = 21`
+(≈ 3465) and `a = 20` (≈ 3472). Size constant `⌈1130 · 297 / 97⌉ = 3460`: the block network's
+size is only bounded by `n/2` times its depth.
 

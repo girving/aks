@@ -28,41 +28,35 @@ def sep_configs():
     return out
 
 CFG = sep_configs()
+_D = np.array([c[0] for c in CFG]); _BT = np.array([c[5] for c in CFG]); _BJ = np.array([c[6] for c in CFG])
 
 def sep_depth(g, e):
-    """Least block-separator depth with (1−γ) b2^T + ε B/(2J) ≤ 4ε²γ."""
-    for depth, p, T, a, l, bT, BJ in CFG:
-        if (1 - g) * bT + e * BJ / 2 <= 4 * e * e * g:
-            return depth, (p, T, a, l)
-    return None, None
+    """Least block-separator depth with (1−γ) b2^T + ε B/(2J) ≤ 4ε²γ (configs sorted by depth)."""
+    ok = (1 - g) * _BT + e * _BJ / 2 <= 4 * e * e * g
+    if not ok.any(): return None, None
+    k = int(np.argmax(ok)); c = CFG[k]
+    return c[0], c[1:5]
 
 def search():
-    best = []
-    for A in np.arange(3, 40, 0.0625):
-        for g in np.geomspace(1e-6, 0.4, 160):
-            if 6 * A / (4 + 2 * g) > 1024: continue
-            for e in np.geomspace(1e-5, min(0.5 / A, 0.5), 120):
-                x = 2 * e * A
-                if x >= 1: continue
-                nu = max(4 * g * A + 5 / (2 * A), 2 * A * e + 1 / A, 4.5 / A,
-                         (2 * g * e * A + e * g / A + e / (2 * A) + 2 * g * e * A / (1 - x * x)
-                          + 2 / (8 * A ** 3 - 2 * A) + g / A) / g)
-                if nu >= 1: continue
-                L = math.log(2 * A) / math.log(1 / nu)
-                best.append((L, A, g, e, nu))
-    return best
+    rows = []
+    for g in np.geomspace(1e-5, 0.3, 50):
+        for e in np.geomspace(1e-5, 0.3, 50):
+            S, cfg = sep_depth(g, e)
+            if S is None: continue
+            A = np.arange(3, 60, 0.0625)
+            A = A[6 * A / (4 + 2 * g) <= 1024]
+            x = 2 * e * A
+            nu = np.maximum.reduce([4 * g * A + 5 / (2 * A), 2 * A * e + 1 / A, 4.5 / A,
+                (2 * g * e * A + e * g / A + e / (2 * A) + 2 * g * e * A / np.where(x < 1, 1 - x * x, 1)
+                 + 2 / (8 * A ** 3 - 2 * A) + g / A) / g])
+            ok = (x < 1) & (nu < 1)
+            if not ok.any(): continue
+            L = np.where(ok, np.log(2 * A) / np.log(1 / np.where(ok, nu, .5)), np.inf)
+            j = int(np.argmin(L))
+            rows.append((L[j] * S, S, L[j], A[j], g, e, nu[j], cfg))
+    rows.sort()
+    return rows
 
 if __name__ == '__main__':
-    rows = search()
-    # depth depends on (γ, ε); stages on (A, γ, ε). Minimize L · S.
-    res = []
-    cache = {}
-    for L, A, g, e, nu in rows:
-        k = (g, e)
-        if k not in cache: cache[k] = sep_depth(g, e)
-        S, cfg = cache[k]
-        if S is None: continue
-        res.append((L * S, S, L, A, g, e, nu, cfg))
-    res.sort()
-    for r in res[:15]:
+    for r in search()[:15]:
         print('C=%.0f S=%d stages=%.4f A=%g γ=%.4g ε=%.4g ν=%.4f cfg(p,T,a,l)=%s' % r)

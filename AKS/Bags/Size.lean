@@ -3,7 +3,7 @@ module
   # Seiferas Network Size
 
   A sharper count of comparators than `size ≤ n · depth / 2`. Each bag's separator has at most
-  `f · C / 2` comparators on its `C` wires (`separatorNet_size_le`), where `f = p.sepSizeFactor`
+  `f · C / 2` comparators on its `C` wires (`SepNets.size_le`), where `f = p.sepSizeFactor`
   is `4 d` for halver depth `d` (once past the smallest sizes), and the bags of a stage are
   disjoint, so a stage has at most `f 2^k / 2` comparators, against `stageDepth p · 2^k / 2` from
   depth. The finish step adds at most `6 · 2^k / 2`.
@@ -20,7 +20,7 @@ public import AKS.Separator.Size
 open Finset
 
 /-- Comparators per wire pair in the separators of a stage. -/
-def Params.sepSizeFactor (p : Params) : ℕ := separatorSizeFactor p.γ p.ε (sepLevels p.γ) p.hε_pos
+def Params.sepSizeFactor (p : Params) : ℕ := p.sep.sizeFactor
 
 /-- Each bag's separator has at most `f (C / 2)` comparators. -/
 theorem built_size_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ) (ht : t ≤ numStages p k)
@@ -28,15 +28,15 @@ theorem built_size_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ) (ht : t �
     let pl := (stages p k t).value
     let regs := pl.regs b
     let γₑ := effectiveGamma p.γ (capacity p k t b.l) (2 * (regs.card / 2))
-    (separateAndSplit γₑ p.ε (sepLevels p.γ) p.hε_pos regs
+    (separateAndSplit p.sep.net γₑ regs
       (fringe p k t b.l regs.card)).net.size ≤ (regs.card / 2) * p.sepSizeFactor := by
   intro pl regs γₑ
-  show (⟨((separatorNet γₑ p.ε (sepLevels p.γ) p.hε_pos (regs.card / 2)).scatterEmbed
+  show (⟨((p.sep.net γₑ (regs.card / 2)).scatterEmbed
     (2 ^ k) _).comparators ++ []⟩ : ComparatorNetwork (2 ^ k)).size ≤ _
   simp only [ComparatorNetwork.size, List.append_nil]
   rw [← ComparatorNetwork.size, ComparatorNetwork.scatterEmbed_size]
-  exact separatorNet_size_le p.hε_pos (effectiveGamma_ge_gamma p.γ _ p.hγ_pos _
-    (bag_wire_count_le_capacity p k hk t ht b)) (one_lt_pow_sepLevels p.hγ_pos) _
+  exact p.sep.size_le _ (effectiveGamma_ge_gamma p.γ _ p.hγ_pos _
+    (bag_wire_count_le_capacity p k hk t ht b)) _
 
 /-- The registers of all bags number at most `2^k`. -/
 theorem sum_regs_card_le {k : ℕ} (pl : Placement k) :
@@ -51,7 +51,7 @@ theorem stage_size_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ) (ht : t �
   let built : Bag k → Build (2 ^ k) (BagSplit k) := fun b ↦
     let regs := pl.regs b
     let γₑ := effectiveGamma p.γ (capacity p k t b.l) (2 * (regs.card / 2))
-    separateAndSplit γₑ p.ε (sepLevels p.γ) p.hε_pos
+    separateAndSplit p.sep.net γₑ
       regs (fringe p k t b.l regs.card)
   have e : (stage p pl t).net.size =
       ∑ b ∈ (allBags k).toFinset, (built b).net.size := by
@@ -150,6 +150,6 @@ theorem seiferasNetwork_size_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (hd : 6 �
     nlinarith
   exact Nat.le_of_mul_le_mul_left key hb
 
-theorem seiferasParams_sepSizeFactor : seiferasParams.sepSizeFactor = 3156 := by decide +kernel
+theorem seiferasParams_sepSizeFactor : seiferasParams.sepSizeFactor = 1130 := by decide +kernel
 
 end
