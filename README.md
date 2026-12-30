@@ -21,17 +21,17 @@ theorem network_sorts (n : ℕ) : (network n).Sorts
 
 /-- Our network has `O(log n)` depth -/
 theorem network_depth_le (n : ℕ) :
-    (network n).depth ≤ 26730 * Nat.clog 2 n
+    (network n).depth ≤ 24057 * Nat.clog 2 n
 
 /-- Our network has `O(n log n)` size -/
 theorem network_size_le (n : ℕ) :
-    (network n).size ≤ 13365 * n * Nat.clog 2 n
+    (network n).size ≤ 10692 * n * Nat.clog 2 n
 ```
 
-The size bound counts comparators directly: each separator has at most `5` halvers' worth of
-comparators on its wires, against the `10` halver layers in its depth. For `n = 2^k`,
-`network_size_le_pow2` gives `2 · size ≤ 13365 k n`, half of `n/2 · depth`; other `n` pay up to
-a factor `2` for building on `2^⌈log₂ n⌉` wires.
+The size bound counts comparators directly: each separator has at most `4` halvers' worth of
+comparators on its wires, against the `9` halver layers in its depth. For `n = 2^k`,
+`network_size_le_pow2` gives `2 · size ≤ 10692 k n`; other `n` pay up to a factor `2` for building
+on `2^⌈log₂ n⌉` wires.
 
 The sorting network is a computable `def`, and the gate structure is computable in polylog parallel
 depth ([NC](https://en.wikipedia.org/wiki/NC_(complexity))), though we do not yet prove this.
@@ -76,6 +76,7 @@ The depth bound is `(network n).depth ≤ C · ⌈log₂ n⌉` where C is a comp
 1. **6 March 2026**: C ≈ 1.41 × 10⁶⁴ (initial proof, unoptimised MGG path)
 2. **30 December 2026**: C = 72039 (LPS Ramanujan graphs and block halvers)
 3. **30 December 2026**: C = 26730 (Seiferas parameters retuned with the halvers)
+4. **30 December 2026**: C = 24057 (separators with disjoint prefix and suffix halvers)
 
 The first constant came from **repeated graph squaring**: the MGG expander has spectral
 gap ≤ 5√2/8 ≈ 0.884, too weak for direct use as a halver, so we squared it 6 times,
@@ -92,7 +93,8 @@ The third constant retunes everything together, with an exact search over the Se
 parameters and the halver configuration ([`docs/constants.md`](docs/constants.md)):
 
 - Separators recounted: the prefix and suffix halvers at one level run in parallel unless they
-  overlap, which happens at most once, so a separator costs `numSepLevels γ + 3` halver layers.
+  overlap, which happens at most once, so a separator costs its number of levels plus `3` halver
+  layers.
 - The condition `γ A² ≥ 1` is gone: convergence uses `max(γ, 1/A²)`, which adds a constant
   number of stages and so costs nothing per level.
 - The number of stages per level is a rational `sa/sb` with `ν^sa (2A)^sb ≤ 1`, not its ceiling.
@@ -100,6 +102,14 @@ parameters and the halver configuration ([`docs/constants.md`](docs/constants.md
   layers of error `1/2025`, and the bag tree takes `1223/361 ≈ 3.39` stages per level.
 - The halvers use `p = 509` with `3` merge rounds, depth `789`:
   `⌈(1223/361) · 10 · 789⌉ = 26730`.
+
+The fourth constant rebuilds the separator. Seiferas halves prefixes of length `2^k ⌊γ n⌋`;
+rounding forces one level whose prefix and suffix overlap, costing two halver layers. Instead,
+level `i` halves the prefix and suffix of length `⌈m / 2^i⌉` (never below `⌊γ · 2m⌋`), cut down
+from a halver on twice the next length when the length is odd. These never overlap, so each
+level costs one halver layer, and a separator needs the least `L` with `2^(L+1) γ > 1` levels
+after the full halver: `9` layers at `γ = 1/256`, giving `⌈(1223/361) · 9 · 789⌉ = 24057`.
+Below a fixed size (`256` wire pairs here) the separator sorts instead.
 
 The halver's depth is all Batcher sorting and merging inside blocks: the expander's edges cost
 nothing, and the block size depends on `ε`, not on `n`.
@@ -118,6 +128,8 @@ There are several paths to improving the constant:
 - Cheaper sorting and merging inside the halver's blocks, which is all of its depth
 - Generalising the bag tree to any `n`, instead of building on `2^⌈log₂ n⌉` wires
 - Splitting the error unequally across a separator's halver layers
+- Retuning the parameters for the new separator: `γ` just above `1/256` needs one fewer layer
+- A separator built directly from blocks and an expander, rather than from `9` halvers
 - Paterson's (1990) construction achieves depth < 6100 log n; Seiferas claims ~49 log n
 
 Other extensions:

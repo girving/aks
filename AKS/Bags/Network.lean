@@ -133,19 +133,19 @@ theorem split_toLeft_toRight_disjoint (regs : Finset (Fin (2 ^ k))) (f : ℕ) :
     Uses `separatorNet γₑ ε` directly (not via `SeparatorFamily`), where `γₑ`
     is the effective separator fraction for this bag. The caller computes `γₑ`
     to absorb the capacity/bagCard gap (Seiferas 2009, p.7). -/
-def separate (γₑ ε : ℚ) (hγₑ : 0 < γₑ) (hε : 0 < ε)
+def separate (γₑ ε : ℚ) (L : ℕ) (hε : 0 < ε)
     (regs : Finset (Fin (2 ^ k))) :
     Build (2 ^ k) Unit :=
   let s := regs.card
   let emb : Fin (2 * (s / 2)) ↪o Fin (2 ^ k) :=
     (Fin.castLEOrderEmb (by omega : 2 * (s / 2) ≤ s)).trans (regs.orderEmbOfFin rfl)
-  Build.emit ((separatorNet γₑ ε hγₑ hε (s / 2)).scatterEmbed (2 ^ k) emb)
+  Build.emit ((separatorNet γₑ ε L hε (s / 2)).scatterEmbed (2 ^ k) emb)
 
 /-- Apply a separator to a register set, then split by sorted position.
     Emits the separator comparators via `Build` and returns the split. -/
-def separateAndSplit (γₑ ε : ℚ) (hγₑ : 0 < γₑ) (hε : 0 < ε)
+def separateAndSplit (γₑ ε : ℚ) (L : ℕ) (hε : 0 < ε)
     (regs : Finset (Fin (2 ^ k))) (f : ℕ) : Build (2 ^ k) (BagSplit k) := do
-  separate γₑ ε hγₑ hε regs
+  separate γₑ ε L hε regs
   return split regs f
 
 /-! **Rebag after Stage** -/
@@ -411,7 +411,7 @@ def stage (p : Params)
   let built : Bag k → Build (2 ^ k) (BagSplit k) := fun b ↦
     let regs := pl.regs b
     let γₑ := effectiveGamma p.γ (capacity p k t b.l) (2 * (regs.card / 2))
-    separateAndSplit γₑ p.ε (effectiveGamma_pos p.hγ_pos (capacity_pos p k t b.l) _) p.hε_pos
+    separateAndSplit γₑ p.ε (sepLevels p.γ) p.hε_pos
       regs (fringe p k t b.l regs.card)
   let net : ComparatorNetwork (2 ^ k) :=
     ⟨(allBags k).flatMap fun b ↦ (built b).net.comparators⟩

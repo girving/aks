@@ -322,8 +322,7 @@ theorem stage_exec_on_regs (p : Params) (k : ℕ)
     let C := regs.card
     let embed := regs.orderEmbOfFin rfl
     let γₑ := effectiveGamma p.γ (capacity p k t c.l) (2 * (C / 2))
-    let sep := (separatorNet γₑ p.ε
-      (effectiveGamma_pos p.hγ_pos (capacity_pos p k t c.l) (2 * (C / 2)))
+    let sep := (separatorNet γₑ p.ε (sepLevels p.γ)
       p.hε_pos (C / 2)).scatterEmbed (2 ^ k)
       ((Fin.castLEOrderEmb (by omega : 2 * (C / 2) ≤ C)).trans embed)
     (stage p pl t).net.exec perm r = sep.exec perm r := by
@@ -333,8 +332,7 @@ theorem stage_exec_on_regs (p : Params) (k : ℕ)
   -- where built b uses separateAndSplit with effectiveGamma for each bag
   -- and (built b).net is the scatter-embedded separator for bag b.
   set built := fun b : Bag k ↦
-    separateAndSplit (effectiveGamma p.γ (capacity p k t b.l) (2 * ((pl.regs b).card / 2))) p.ε
-      (effectiveGamma_pos p.hγ_pos (capacity_pos p k t b.l) _) p.hε_pos
+    separateAndSplit (effectiveGamma p.γ (capacity p k t b.l) (2 * ((pl.regs b).card / 2))) p.ε (sepLevels p.γ) p.hε_pos
       (pl.regs b) (fringe p k t b.l (pl.regs b).card)
   have hnet : (stage p pl t).net = ⟨(allBags k).flatMap fun b ↦ (built b).net.comparators⟩ := by
     unfold stage
@@ -547,8 +545,7 @@ theorem separator_filter_strangers (p : Params) (k : ℕ)
 
   let n_local := 2 * (C / 2)
   let γₑ := effectiveGamma p.γ (capacity p k t c.l) n_local
-  let sep_local := separatorNet γₑ p.ε
-    (effectiveGamma_pos p.hγ_pos (capacity_pos p k t c.l) n_local) p.hε_pos (C / 2)
+  let sep_local := separatorNet γₑ p.ε (sepLevels p.γ) p.hε_pos (C / 2)
 
   let boundary := ⌊p.γ * capacity p k t c.l⌋₊
   let L := (regs.filter (fun r ↦ (perm_t r).val < anc.lo)).card
@@ -690,8 +687,7 @@ theorem separator_filter_strangers (p : Params) (k : ℕ)
       exact_mod_cast Nat.lt_of_floor_lt (by omega : ⌊p.γ * ↑(capacity p k t c.l)⌋₊ < C / 2)
     linarith
   have hsep_is : IsSeparator sep_local ↑γₑ ↑p.ε :=
-    separatorNet_isSeparator γₑ p.ε
-      (effectiveGamma_pos p.hγ_pos (capacity_pos p k t c.l) n_local)
+    separatorNet_isSeparator γₑ p.ε (sepLevels p.γ)
       p.hε_pos hγₑ_le (C / 2)
   have hboundary_eq : ⌊(↑γₑ : ℝ) * ↑n_local⌋₊ = boundary := by
     have : (↑γₑ : ℝ) * ↑n_local = ↑(γₑ * ↑n_local) := by push_cast; ring

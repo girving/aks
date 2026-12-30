@@ -33,7 +33,7 @@ public import AKS.Separator.General
     Equals the depth of the underlying separator construction,
     independent of `k` and the number of wires. -/
 def stageDepth (p : Params) : ℕ :=
-  separatorDepth p.γ p.ε p.hγ_pos p.hε_pos
+  separatorDepth p.γ p.ε (sepLevels p.γ) p.hε_pos
 
 /-! **numStages Bound** -/
 
@@ -137,21 +137,19 @@ theorem built_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ) (ht : t 
     let pl := (stages p k t).value
     let regs := pl.regs b
     let γₑ := effectiveGamma p.γ (capacity p k t b.l) (2 * (regs.card / 2))
-    let hγₑ := effectiveGamma_pos p.hγ_pos (capacity_pos p k t b.l) _
-    (separateAndSplit γₑ p.ε hγₑ p.hε_pos regs (fringe p k t b.l regs.card)).net.depth ≤
-    stageDepth p := by
-  intro pl regs γₑ hγₑ
-  show (⟨((separatorNet γₑ p.ε hγₑ p.hε_pos (regs.card / 2)).scatterEmbed
+    (separateAndSplit γₑ p.ε (sepLevels p.γ) p.hε_pos regs
+      (fringe p k t b.l regs.card)).net.depth ≤ stageDepth p := by
+  intro pl regs γₑ
+  show (⟨((separatorNet γₑ p.ε (sepLevels p.γ) p.hε_pos (regs.card / 2)).scatterEmbed
     (2 ^ k) _).comparators ++ []⟩ : ComparatorNetwork (2 ^ k)).depth ≤ _
   rw [List.append_nil]
-  calc (((separatorNet γₑ p.ε hγₑ p.hε_pos (regs.card / 2)).scatterEmbed (2 ^ k) _)).depth
-      ≤ (separatorNet γₑ p.ε hγₑ p.hε_pos (regs.card / 2)).depth :=
+  calc (((separatorNet γₑ p.ε (sepLevels p.γ) p.hε_pos (regs.card / 2)).scatterEmbed
+        (2 ^ k) _)).depth
+      ≤ (separatorNet γₑ p.ε (sepLevels p.γ) p.hε_pos (regs.card / 2)).depth :=
         depth_scatterEmbed_le _ _ _
-    _ ≤ separatorDepth γₑ p.ε hγₑ p.hε_pos := separatorNet_depth_le _ _ _ _ _
-    _ ≤ separatorDepth p.γ p.ε p.hγ_pos p.hε_pos :=
-        separatorDepth_antitone p.hγ_pos hγₑ
-          (effectiveGamma_ge_gamma p.γ _ p.hγ_pos _
-            (bag_wire_count_le_capacity p k hk t ht b)) p.hε_pos
+    _ ≤ separatorDepth p.γ p.ε (sepLevels p.γ) p.hε_pos :=
+        separatorNet_depth_le p.hε_pos (effectiveGamma_ge_gamma p.γ _ p.hγ_pos _
+          (bag_wire_count_le_capacity p k hk t ht b)) (one_lt_pow_sepLevels p.hγ_pos) _
 
 /-! **Wire disjointness between bags** -/
 
@@ -178,7 +176,7 @@ theorem stage_comparators_subset (p : Params) {k : ℕ} (pl : Placement k)
     (hc : c ∈ ((fun b ↦
       let regs := pl.regs b
       let γₑ := effectiveGamma p.γ (capacity p k t b.l) (2 * (regs.card / 2))
-      (separateAndSplit γₑ p.ε (effectiveGamma_pos p.hγ_pos (capacity_pos p k t b.l) _) p.hε_pos
+      (separateAndSplit γₑ p.ε (sepLevels p.γ) p.hε_pos
         regs (fringe p k t b.l regs.card)).net) a).comparators) :
     c.i ∈ (pl.regs a : Set (Fin (2 ^ k))) ∧
     c.j ∈ (pl.regs a : Set (Fin (2 ^ k))) := by
@@ -205,7 +203,7 @@ theorem stage_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
   let built : Bag k → Build (2 ^ k) (BagSplit k) := fun b ↦
     let regs := pl.regs b
     let γₑ := effectiveGamma p.γ (capacity p k t b.l) (2 * (regs.card / 2))
-    separateAndSplit γₑ p.ε (effectiveGamma_pos p.hγ_pos (capacity_pos p k t b.l) _) p.hε_pos
+    separateAndSplit γₑ p.ε (sepLevels p.γ) p.hε_pos
       regs (fringe p k t b.l regs.card)
   -- Step 1: strip trailing [] from Build.emit >>= return
   have h1 : (stage p pl t).net.depth ≤
@@ -461,13 +459,13 @@ theorem seiferasNetwork_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (hS : 6 
 
 /-! **Concrete Depth Bound** -/
 
-/-- The exact value of `seiferasParams.depth`: `⌈(1223/361) · 10 · 789⌉`, i.e. `1223/361` stages
-    per level, each of `10` halver layers of depth `789` (`ε₀ = 1/2025`). -/
-theorem seiferasParams_depth_eq : seiferasParams.depth = 26730 := by decide +kernel
+/-- The exact value of `seiferasParams.depth`: `⌈(1223/361) · 9 · 789⌉`, i.e. `1223/361` stages
+    per level, each of `9` halver layers of depth `789` (`ε₀ = 1/2025`). -/
+theorem seiferasParams_depth_eq : seiferasParams.depth = 24057 := by decide +kernel
 
 theorem seiferasParams_stageDepth : 6 ≤ stageDepth seiferasParams := by decide +kernel
 
 /-- Concrete bound on `seiferasParams.depth` -/
-theorem seiferasParams_depth_le : seiferasParams.depth ≤ 26730 := seiferasParams_depth_eq.le
+theorem seiferasParams_depth_le : seiferasParams.depth ≤ 24057 := seiferasParams_depth_eq.le
 
 end

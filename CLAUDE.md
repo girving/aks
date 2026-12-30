@@ -176,6 +176,7 @@ C implementation of `mmapReadAscii`. Reads a file into a Lean `String` via `memf
 1. **`Defs.lean`** — `SepInitial`, `SepFinal`, `IsApproxSep`, `IsSeparator`
 2. **`Family.lean`** — `SeparatorFamily` structure (computable, no `γ ε : ℝ` params; separation property via `IsSepFamily` predicate)
 3. **`FromHalver.lean`** — `halverToSeparator` computable construction, `halver_isSeparator_half` (proved), inductive separator correctness
+4. **`General.lean`**, **`SepProof.lean`**, **`Size.lean`** — `separatorNet γ ε L`: a full halver, then `L` levels halving disjoint prefixes and suffixes of length `⌈m / 2^i⌉` (cut-down halvers from `WindowStep.lean`), so depth `(L + 1)·H`; `separators` uses `L = sepLevels γ`, the least `L` with `2^(L+1) γ > 1`. Size `≤ 4 m H`.
 For γ = 1/2 this reduces to `IsEpsilonHalver`. Uses Seiferas's two-parameter
 (γ, ε) formulation, not Paterson's three-parameter (λ, ε, ε₀).
 See `docs/separator-plan.md` for full design.

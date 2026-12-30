@@ -8,8 +8,8 @@ Working notes on lowering the depth constant `C` in `depth ≤ C · ⌈log₂ n�
 ```
 C ≈ L · S
 L = ln(2A) / ln(1/ν)            stages per tree level (Lean used ⌈L⌉ = stagesFactor)
-S = (K + 2) · H(ε₀)             separator depth, K = numSepLevels(γ) + 1
-ε₀ = ε / (K + 1)                per-halver error (sepTotalLayers = K + 1)
+S = (L + 1) · H(ε₀)             separator depth, L = sepLevels γ: least L with 2^(L+1) γ > 1
+ε₀ = ε / (L + 1)                per-halver error
 H(ε₀) = s(s+1)/2 + T · Σ_{i=1}^{l} min(a+i, s)   LPS block halver, minimized over (p, T, a, s)
 ```
 
@@ -25,12 +25,29 @@ constraints (`AKS/Bags/Params.lean`).
 | + parameter search keeping `γA² ≥ 1`, ⌈L⌉ | ≈ 29,200 |
 | + real-valued L | ≈ 30,400 (different optimum) |
 | + drop `γA² ≥ 1` (needs `νA ≥ 9/2`, convergence tweak), real L | ≈ 26,700 |
-| **Proved in Lean** (`seiferasParams_depth_eq`) | **26730** |
+| Proved in Lean (`f63e42d`) | 26730 |
+| Separator with disjoint prefix and suffix halvers (10 → L + 1 = 9 layers) | **24057** |
 
 Proved parameters: `A = 91/8, γ = 1/256, ε = 1/225, ν = 497/1250`, stages per level
 `sa/sb = 1223/361 ≈ 3.388` (`L = 3.38776`); `K = 8`, `ε₀ = 1/2025`; halver `LPS.cfg2025`:
 `p = 509, T = 3, a = 14, l = 9, J ∈ [16000, 2¹⁴]`, depth `789 = 276 + 3 · 171`;
 `C = ⌈1223 · 7890 / 361⌉ = 26730`, size constant `⌈5 · 789 · 1223 / 361⌉ = 13365`.
+
+With the new separator (same parameters, `L = 8`): `C = ⌈1223 · 7101 / 361⌉ = 24057`
+(`seiferasParams_depth_eq`), size constant `⌈4 · 789 · 1223 / 361⌉ = 10692`.
+
+## New separator (idea 1, done)
+
+Level `i` halves prefix and suffix of length `ℓ = max(T, ⌈m / 2^i⌉)`, `T = ⌊γ · 2m⌋`, splitting
+at the next length `s`, with the halver on `2s` wires cut down to `ℓ` (`WindowStep.lean`). Since
+`ℓ ≤ m` the two never overlap, so each level costs one halver depth. After `L` levels the
+boundary is `T` once `⌈m / 2^L⌉ ≤ T`, true for `m ≥ sepSmall γ L = ⌈2^L / (2^(L+1) γ − 1)⌉`;
+below that the separator is a bitonic sort (depth `sortDepth (2 · sepSmall)`, `45` here).
+Size: one full halver plus `Σ ⌈m / 2^i⌉ ≤ 3m` per level sum, so `4 m d`.
+
+Next: `L` drops to `7` when `γ > 1/256` (e.g. `γ = 1/255`): `8` layers, about `11%` less,
+but `ε₀ = ε / 8` changes the halver and `γ` changes the bag tree. Retune with the scripts
+(update their layer model to `L + 1` with `2^(L+1) γ > 1`).
 
 ## Findings
 
@@ -80,4 +97,24 @@ Proved parameters: `A = 91/8, γ = 1/256, ε = 1/225, ν = 497/1250`, stages per
 - **The two extra `hC4_eq1` terms** (`γ/A` and `2/(8A³ − 2A)`, not in the paper) cost about
   `1/A + 1/(4γA³)` in ν.
 - **Tighter prime gaps** (`1 + 1/128` etc.) would narrow the `J` range slightly.
-- **Size:** generalize the bag tree to any `n` (chosen 30 December 2026).
+- **Size for general `n`: open.** Tried 30 December 2026, none asymptotic:
+  - *Generalizing the bag tree* fails: with native intervals of unequal sizes, an odd bag of
+    natives can't be split by a halver on `2⌊s/2⌋` registers, so one stranger reaches a child
+    where the bound allows none. Even splits fail at once; residue-pushing splits keep deficits
+    uniform and capacity fine, but an exact separator that is reversed inside each half still
+    breaks the stranger bound, e.g. `n = 2975` (`rust/test-general-n.rs push rev 2975 2975 1`).
+  - *Padding to `m·2^k`* breaks the leaf capacity slack: `(ν − 1/(2A))A ≈ 4.02` absorbs 4 items,
+    not `4m`.
+  - *`n = 2^K + r`*, Seiferas on `2^K` and recursion on `r` side by side, then one merge of depth
+    `K + 1`: halves size, but depth becomes `26730⌊log₂ n⌋ + ⌈log₂ n⌉`, which beats
+    `26730⌈log₂ n⌉` only for `n < 2^26730`. Built and proved, then reverted: asymptotically it
+    trades the depth constant 26730 for 26731.
+  - *Route 1, count real-to-real comparators in the padded network* (set aside 30 December 2026).
+    Padding wires are the top positions of every bag, so only per-bag real counts matter.
+    Simulated (k = 10–18): per stage at most `5n` halver-units, worst 99.7%. Holds only globally:
+    a bag with few real wires costs up to `(5 + log₂(C/R))·R`. For the identity input, bags on
+    one level stay ordered by wire index (so at most one mixed bag per level); a candidate
+    inductive invariant is Q (bags with disjoint ranges are ordered, any levels) plus M (each
+    subtree lies below/above its ancestor's upper/lower median), both 0 violations for k ≤ 12.
+    "Every wire stays native" is false. The mixed-bag excess over `5R` reaches 11%, 13%, 15% of
+    `n` for k = 10, 12, 14, absorbed by slack elsewhere (full bags average ≈ 3.2, not 5).
