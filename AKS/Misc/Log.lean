@@ -54,7 +54,7 @@ def Rat.ceilLog (base x : ℚ) : ℕ :=
 
 /-! **Kernel-reduction tests** -/
 
-/-- `⌈log_{20/13}(20)⌉ = 7` — the `stagesFactor` for `seiferasParams`. -/
+/-- `⌈log_{20/13}(20)⌉ = 7`: a kernel-reduction test of `Rat.ceilLog`. -/
 theorem ceilLog_20_13_20 : Rat.ceilLog (20 / 13) 20 = 7 := by decide +kernel
 
 /-- `Nat.clog 2 58 = 6` — the number of squarings needed. -/

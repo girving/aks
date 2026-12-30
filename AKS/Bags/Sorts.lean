@@ -392,20 +392,18 @@ theorem converged_rank_in_range {k : ℕ} (pl : Placement k)
 
 /-! **Ancestor bags are empty after convergence**
 
-When `γ · capacity(k-3) < 1` and `γ · A² ≥ 1` (from `p.hA2_le`), all bags
-at levels below `k - 3` are empty:
+When `γc · capacity(k-2) < 1`, all bags at levels below `k - 3` are empty
+(`γc = max(γ, 1/A²)`, so `γc · A² ≥ 1`):
 - Wrong-parity levels are empty by `bagCard_odd_eq_zero`
 - Same-parity levels have capacity < 1 (since `capacity(l) ≤ capacity(k-2)/A²`
-  for levels `l < k - 3`, and `γ·A² ≥ 1`), so `bagCard = 0`
+  for levels `l < k - 3`, and `γc·A² ≥ 1`), so `bagCard = 0`
 
 This ensures `subregs_cover` at the finish level: every wire is in some subtree. -/
 
-/-- Capacity at an ancestor level is < 1 when `γ·A² ≥ 1` and convergence holds
-    at level `k - 2`.  Uses `p.hA2_le` (non-strict `≥ 1`) from `Params`;
-    the strict inequality comes from `hconv : γ · cap(k-2) < 1` propagating
-    through the capacity chain. -/
+/-- Capacity at an ancestor level is < 1 when convergence holds at level `k - 2` at
+    threshold `γc`, since `γc · A² ≥ 1`. -/
 private theorem capacity_ancestor_lt_one (p : Params) (k t : ℕ)
-    (hconv : p.γ * capacity p k t ((k - 2)) < 1)
+    (hconv : p.γc * capacity p k t ((k - 2)) < 1)
     (l : ℕ) (hlt : l < (k - 2)) (hdist : 2 ≤ (k - 2) - l) :
     capacity p k t l < 1 := by
   have hA_pos : (0 : ℚ) < p.A := by linarith [p.hA]
@@ -421,15 +419,14 @@ private theorem capacity_ancestor_lt_one (p : Params) (k t : ℕ)
   have hApow_ge : p.A ^ ((k - 2) - l) ≥ p.A ^ 2 :=
     pow_le_pow_right₀ p.hA.le hdist
   -- γ * A^(cl-l) ≥ γ * A^2 ≥ 1
-  have hgA : p.γ * p.A ^ ((k - 2) - l) ≥ p.γ * p.A ^ 2 :=
-    mul_le_mul_of_nonneg_left hApow_ge p.hγ_pos.le
-  have hgA_le : 1 ≤ p.γ * p.A ^ ((k - 2) - l) := le_trans p.hA2_le hgA
-  -- capacity(l) * (γ * A^(cl-l)) < 1  [from hconv: γ * (cap(l) * A^(cl-l)) < 1]
-  have : capacity p k t l * (p.γ * p.A ^ ((k - 2) - l)) < 1 := by linarith
+  have hgA : p.γc * p.A ^ ((k - 2) - l) ≥ p.γc * p.A ^ 2 :=
+    mul_le_mul_of_nonneg_left hApow_ge p.γc_pos.le
+  have hgA_le : 1 ≤ p.γc * p.A ^ ((k - 2) - l) := le_trans p.one_le_γc_A2 hgA
+  have : capacity p k t l * (p.γc * p.A ^ ((k - 2) - l)) < 1 := by linarith
   -- capacity(l) ≤ capacity(l) * (γ * A^(cl-l)) < 1
   calc capacity p k t l
       = capacity p k t l * 1 := (mul_one _).symm
-    _ ≤ capacity p k t l * (p.γ * p.A ^ ((k - 2) - l)) :=
+    _ ≤ capacity p k t l * (p.γc * p.A ^ ((k - 2) - l)) :=
         mul_le_mul_of_nonneg_left hgA_le hcap_l.le
     _ < 1 := this
 
@@ -446,7 +443,7 @@ private theorem capacity_ancestor_lt_one (p : Params) (k t : ℕ)
     - `bagCard_eq_card`: bagCard = actual register count -/
 theorem ancestor_bags_empty (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
     (ht : t ≤ numStages p k)
-    (hconv_cl : p.γ * capacity p k t ((k - 2)) < 1) :
+    (hconv_cl : p.γc * capacity p k t ((k - 2)) < 1) :
     ∀ (b : Bag k), b.l < (k - 3) →
       ((stages p k t).value.regs b) = ∅ := by
   intro b hbl
@@ -837,7 +834,7 @@ theorem stages_subregs_ordered (p : Params) (k : ℕ) (hk : 10 ≤ k)
 
     Hypotheses (all on the abstract parameters `p`):
     - `hk`: k ≥ 10 (capacity base condition + tree structure)
-    - Parameter constraints are fields of `Params` (including `hC_bound`, `hA2_le`) -/
+    - Parameter constraints are fields of `Params` (including `hC_bound`, `hleaf`) -/
 theorem seiferasNetwork_sorts (p : Params) (k : ℕ) (hk : 10 ≤ k) :
     (seiferasNetwork p k).Sorts := by
   apply perm_principle
@@ -849,7 +846,7 @@ theorem seiferasNetwork_sorts (p : Params) (k : ℕ) (hk : 10 ≤ k) :
   have hconverged := converged_of_stranger_bound p k hk σ hσ_bij
     t (le_refl _) hconv
   -- Ancestor bags are empty (uses convergence at level k-2)
-  have hconv_cl := numStages_hconv_cl p k
+  have hconv_cl := numStages_hconv_clc p k
   have hempty := ancestor_bags_empty p k hk t (le_refl _) hconv_cl
   -- seiferasNetwork = (stages >>= finishAt).net
   -- exec decomposes: seiferasNetwork.exec σ = finishAt.exec (stages.exec σ)

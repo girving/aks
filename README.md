@@ -21,18 +21,17 @@ theorem network_sorts (n : ℕ) : (network n).Sorts
 
 /-- Our network has `O(log n)` depth -/
 theorem network_depth_le (n : ℕ) :
-    (network n).depth ≤ 72039 * Nat.clog 2 n
+    (network n).depth ≤ 26730 * Nat.clog 2 n
 
 /-- Our network has `O(n log n)` size -/
 theorem network_size_le (n : ℕ) :
-    (network n).size ≤ 24019 * n * Nat.clog 2 n
+    (network n).size ≤ 13365 * n * Nat.clog 2 n
 ```
 
-The size bound counts comparators directly rather than deriving size from depth, which would
-give `36020`: each separator has at most `5` halvers' worth of comparators on its wires, against
-the `15` halver layers in its depth. For `n = 2^k`, `network_size_le_pow2` gives
-`2 · size ≤ (24010 k + 9) n`, about `12005 n log₂ n`; other `n` pay up to a factor `2` for
-building on `2^⌈log₂ n⌉` wires.
+The size bound counts comparators directly: each separator has at most `5` halvers' worth of
+comparators on its wires, against the `10` halver layers in its depth. For `n = 2^k`,
+`network_size_le_pow2` gives `2 · size ≤ 13365 k n`, half of `n/2 · depth`; other `n` pay up to
+a factor `2` for building on `2^⌈log₂ n⌉` wires.
 
 The sorting network is a computable `def`, and the gate structure is computable in polylog parallel
 depth ([NC](https://en.wikipedia.org/wiki/NC_(complexity))), though we do not yet prove this.
@@ -65,7 +64,7 @@ LPS Ramanujan graph → block halvers (sort runs, merge along edges, expander mi
 
 The LPS bound and GRH come from large external Lean developments, which aks reaches only
 through [`AKS/Deps/`](AKS/Deps/). The earlier Margulis–Gabber–Galil path is still in the
-codebase, as the fallback for halvers with `ε < 1/800`.
+codebase, as the fallback for halvers with `ε < 1/2025`.
 
 Batcher's bitonic sort ([`Bitonic/`](AKS/Bitonic/)) handles inputs smaller than 1024,
 and is used as a finish-up step after bag-tree sorting.
@@ -76,6 +75,7 @@ The depth bound is `(network n).depth ≤ C · ⌈log₂ n⌉` where C is a comp
 
 1. **6 March 2026**: C ≈ 1.41 × 10⁶⁴ (initial proof, unoptimised MGG path)
 2. **30 December 2026**: C = 72039 (LPS Ramanujan graphs and block halvers)
+3. **30 December 2026**: C = 26730 (Seiferas parameters retuned with the halvers)
 
 The first constant came from **repeated graph squaring**: the MGG expander has spectral
 gap ≤ 5√2/8 ≈ 0.884, too weak for direct use as a halver, so we squared it 6 times,
@@ -88,8 +88,24 @@ gives a `1/800`-halver of depth `686` on every even number of wires. Separators 
 `γ = ε = 1/100` use `15` halver layers, and the bag tree takes `7` separator stages per level:
 `7 · 15 · 686 + 9 = 72039`.
 
+The third constant retunes everything together, with an exact search over the Seiferas
+parameters and the halver configuration ([`docs/constants.md`](docs/constants.md)):
+
+- Separators recounted: the prefix and suffix halvers at one level run in parallel unless they
+  overlap, which happens at most once, so a separator costs `numSepLevels γ + 3` halver layers.
+- The condition `γ A² ≥ 1` is gone: convergence uses `max(γ, 1/A²)`, which adds a constant
+  number of stages and so costs nothing per level.
+- The number of stages per level is a rational `sa/sb` with `ν^sa (2A)^sb ≤ 1`, not its ceiling.
+- With `A = 91/8`, `γ = 1/256`, `ε = 1/225` and `ν = 497/1250`, separators use `10` halver
+  layers of error `1/2025`, and the bag tree takes `1223/361 ≈ 3.39` stages per level.
+- The halvers use `p = 509` with `3` merge rounds, depth `789`:
+  `⌈(1223/361) · 10 · 789⌉ = 26730`.
+
+The halver's depth is all Batcher sorting and merging inside blocks: the expander's edges cost
+nothing, and the block size depends on `ε`, not on `n`.
+
 The LPS graphs need a prime `q ≡ 1 (mod 4)` near every size. We get one within a factor
-of `5/4` from the Generalized Riemann Hypothesis, which has a formal Lean proof
+of `65/64` from the Generalized Riemann Hypothesis, which has a formal Lean proof
 ([`riemann-hypothesis`](https://github.com/leanprover-community/riemann-hypothesis)),
 with explicit constants adapted from Banthia's
 [`grh-bridge-lean`](https://github.com/anotb/grh-bridge-lean), and 3,905 Lucas primality
@@ -99,8 +115,9 @@ certificates below `2^96`.
 
 There are several paths to improving the constant:
 
-- Optimising the Seiferas parameters (γ, ε, ν, A), which now dominate the constant
-- Better halver parameters (degree, merge rounds, ε)
+- Cheaper sorting and merging inside the halver's blocks, which is all of its depth
+- Generalising the bag tree to any `n`, instead of building on `2^⌈log₂ n⌉` wires
+- Splitting the error unequally across a separator's halver layers
 - Paterson's (1990) construction achieves depth < 6100 log n; Seiferas claims ~49 log n
 
 Other extensions:

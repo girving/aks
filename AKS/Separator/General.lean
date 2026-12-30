@@ -19,6 +19,7 @@ module
 public import AKS.Separator.FromHalver
 public import AKS.Halver.LPSFamily
 public import AKS.Sort.Displaced
+public import AKS.Bitonic.Depth
 
 @[expose] public section
 
@@ -106,14 +107,16 @@ def separatorNet (γ ε : ℚ) (_hγ : 0 < γ) (hε : 0 < ε)
         sepLevelComparators n family.net m₀ k) }
 
 /-- Depth bound for the prefix-doubling separator construction.
-    At each level, prefix and suffix halvers may overlap (when
-    `4 · halfLen > n`), giving worst-case 2 sequential depths per level.
-    Total depth ≤ `(2 · (numSepLevels(γ) + 1) + 1) · halverDepth(ε₀)`. -/
+    The initial halver costs one halver depth. Each of the `K = numSepLevels(γ) + 1`
+    levels costs one more: its prefix and suffix halvers touch disjoint wires
+    unless `n / 4 < halfLen ≤ n / 2`, which happens at most once, and a level whose
+    prefix is longer than `n` is skipped. Total depth
+    ≤ `(numSepLevels(γ) + 3) · halverDepth(ε₀)`. -/
 def separatorDepth (γ ε : ℚ) (_hγ : 0 < γ) (hε : 0 < ε) : ℕ :=
   let t := sepTotalLayers γ
   let ε₀ := ε / ↑t
   have hε₀ : (0 : ℚ) < ε₀ := div_pos hε (Nat.cast_pos.mpr (sepTotalLayers_pos γ))
-  (2 * (numSepLevels γ + 1) + 1) * (LPS.halversAt ε₀ hε₀).depth
+  (numSepLevels γ + 3) * (LPS.halversAt ε₀ hε₀).depth
 
 
 /-! **Separator Property** -/
@@ -179,40 +182,56 @@ lemma depth_flatMap_le_sum {n : ℕ} {ι : Type*} (l : List ι)
           depth_append ⟨f x⟩ ⟨xs.flatMap f⟩
       _ ≤ _ + _ := Nat.add_le_add_left ih _
 
-/-- Depth of each `sepLevelComparators` ≤ 2 * halver depth.
-    Prefix and suffix halvers are concatenated; each is a `shiftEmbed`
-    with depth ≤ the original halver's depth. -/
+/-- Depth of one prefix/suffix level. It is `0` when the prefix is longer than `n`,
+    one halver depth when prefix and suffix are disjoint (`4 · halfLen ≤ n`), and two
+    halver depths otherwise. -/
 lemma depth_sepLevelComparators_le {n : ℕ}
     {halverNet : (m : ℕ) → ComparatorNetwork (2 * m)} {d : ℕ}
     (hd : ∀ m, (halverNet m).depth ≤ d) (m₀ k : ℕ) :
-    (⟨sepLevelComparators n halverNet m₀ k⟩ : ComparatorNetwork n).depth ≤ 2 * d := by
+    (⟨sepLevelComparators n halverNet m₀ k⟩ : ComparatorNetwork n).depth ≤
+      (if 2 * (2 ^ k * m₀) ≤ n then d else 0) +
+      (if 2 * (2 ^ k * m₀) ≤ n ∧ n < 4 * (2 ^ k * m₀) then d else 0) := by
   unfold sepLevelComparators
-  set halfLen := 2 ^ k * m₀
-  -- depth of prefix ++ suffix ≤ depth prefix + depth suffix
-  calc (⟨(if h : 0 + 2 * halfLen ≤ n then
-        ((halverNet halfLen).shiftEmbed n 0 h).comparators else []) ++
-      (if h : (n - 2 * halfLen) + 2 * halfLen ≤ n then
-        ((halverNet halfLen).shiftEmbed n (n - 2 * halfLen) h).comparators
-      else [])⟩ : ComparatorNetwork n).depth
-      ≤ (⟨if h : 0 + 2 * halfLen ≤ n then
-            ((halverNet halfLen).shiftEmbed n 0 h).comparators
-          else []⟩ : ComparatorNetwork n).depth +
-        (⟨if h : (n - 2 * halfLen) + 2 * halfLen ≤ n then
-            ((halverNet halfLen).shiftEmbed n (n - 2 * halfLen) h).comparators
-          else []⟩ : ComparatorNetwork n).depth := by
-        exact depth_append _ _
-    _ ≤ d + d := by
-        apply Nat.add_le_add
-        · by_cases hp : 0 + 2 * halfLen ≤ n
-          · rw [dite_eq_left hp]
-            exact (depth_shiftEmbed_le (halverNet halfLen) n 0 hp).trans (hd _)
-          · rw [dite_eq_right hp]; simp [ComparatorNetwork.depth]
-        · by_cases hs : (n - 2 * halfLen) + 2 * halfLen ≤ n
-          · rw [dite_eq_left hs]
-            exact (depth_shiftEmbed_le (halverNet halfLen) n _ hs).trans (hd _)
-          · rw [dite_eq_right hs]; simp [ComparatorNetwork.depth]
-    _ = 2 * d := by omega
+  dsimp only
+  set h := 2 ^ k * m₀
+  by_cases hfit : 2 * h ≤ n
+  · have hp : 0 + 2 * h ≤ n := by omega
+    have hs : (n - 2 * h) + 2 * h ≤ n := by omega
+    rw [dite_eq_left hp, dite_eq_left hs, ite_eq_left hfit]
+    have dp := (depth_shiftEmbed_le (halverNet h) n 0 hp).trans (hd _)
+    have ds := (depth_shiftEmbed_le (halverNet h) n _ hs).trans (hd _)
+    by_cases hover : n < 4 * h
+    · rw [ite_eq_left ⟨hfit, hover⟩]
+      exact (depth_append _ _).trans (Nat.add_le_add dp ds)
+    · rw [ite_eq_right (fun h' ↦ hover h'.2), Nat.add_zero]
+      refine depth_append_wire_disjoint ((halverNet h).shiftEmbed n 0 hp)
+        ((halverNet h).shiftEmbed n (n - 2 * h) hs) d dp ds ?_
+      intro c₁ h₁ c₂ h₂
+      have r₁ := shiftEmbed_wires_range _ n 0 hp c₁ h₁
+      have r₂ := shiftEmbed_wires_range _ n _ hs c₂ h₂
+      refine ⟨⟨?_, ?_⟩, ?_, ?_⟩ <;> intro e <;> have := congrArg Fin.val e <;> omega
+  · have hp : ¬(0 + 2 * h ≤ n) := by omega
+    have hs : ¬((n - 2 * h) + 2 * h ≤ n) := by omega
+    rw [dite_eq_right hp, dite_eq_right hs]
+    simp [ComparatorNetwork.depth]
 
+/-- At most one doubling level has `n / 4 < halfLen ≤ n / 2`. -/
+lemma sum_overlap_le (n m₀ K d : ℕ) :
+    ((List.range K).map fun k ↦
+      if 2 * (2 ^ k * m₀) ≤ n ∧ n < 4 * (2 ^ k * m₀) then d else 0).sum ≤ d := by
+  rw [← List.sum_toFinset _ (List.nodup_range), List.toFinset_range, ← Finset.sum_filter,
+    Finset.sum_const, smul_eq_mul]
+  refine (Nat.mul_le_mul_right d (Finset.card_le_one.mpr ?_)).trans (by omega)
+  intro a ha b hb
+  simp only [Finset.mem_filter] at ha hb
+  by_contra hne
+  rcases Nat.lt_or_gt_of_ne hne with hab | hab
+  · have : 2 ^ (a + 1) ≤ 2 ^ b := Nat.pow_le_pow_right (by omega) hab
+    have : 2 * 2 ^ a * m₀ ≤ 2 ^ b * m₀ := Nat.mul_le_mul_right m₀ (by rw [pow_succ] at this; omega)
+    nlinarith [ha.2.2, hb.2.1]
+  · have : 2 ^ (b + 1) ≤ 2 ^ a := Nat.pow_le_pow_right (by omega) hab
+    have : 2 * 2 ^ b * m₀ ≤ 2 ^ a * m₀ := Nat.mul_le_mul_right m₀ (by rw [pow_succ] at this; omega)
+    nlinarith [hb.2.2, ha.2.1]
 
 /-- Depth bound for `separatorNet`. -/
 theorem separatorNet_depth_le (γ ε : ℚ) (hγ : 0 < γ) (hε : 0 < ε) (m : ℕ) :
@@ -225,44 +244,40 @@ theorem separatorNet_depth_le (γ ε : ℚ) (hγ : 0 < γ) (hε : 0 < ε) (m : �
   set n := 2 * m
   set m₀ := sepBaseChunk γ n
   set K := numSepLevels γ + 1
+  set d := family.depth
   show (⟨(family.net m).comparators ++
     ((List.range K).reverse.flatMap fun k ↦
       sepLevelComparators n family.net m₀ k)⟩ : ComparatorNetwork (2 * m)).depth ≤
-    (2 * K + 1) * family.depth
+    (numSepLevels γ + 3) * d
+  set fire : ℕ → ℕ := fun k ↦ if 2 * (2 ^ k * m₀) ≤ n then d else 0
+  set ovl : ℕ → ℕ := fun k ↦ if 2 * (2 ^ k * m₀) ≤ n ∧ n < 4 * (2 ^ k * m₀) then d else 0
+  have hfire : ((List.range K).map fire).sum ≤ K * d := by
+    have := List.sum_le_length_nsmul ((List.range K).map fire) d (by
+      intro x hx; rw [List.mem_map] at hx; obtain ⟨k, _, rfl⟩ := hx
+      show (if _ then d else 0) ≤ d; split
+      · exact le_rfl
+      · exact Nat.zero_le _)
+    simpa using this
   calc (⟨(family.net m).comparators ++ _⟩ : ComparatorNetwork (2 * m)).depth
       ≤ (family.net m).depth +
         (⟨(List.range K).reverse.flatMap fun k ↦
           sepLevelComparators n family.net m₀ k⟩ :
           ComparatorNetwork (2 * m)).depth := depth_append _ _
-    _ ≤ family.depth +
-        (⟨(List.range K).reverse.flatMap fun k ↦
-          sepLevelComparators n family.net m₀ k⟩ :
-          ComparatorNetwork (2 * m)).depth :=
-        Nat.add_le_add_right (family.depth_le m) _
-    _ ≤ family.depth +
-        ((List.range K).reverse.map (fun k ↦
+    _ ≤ d + ((List.range K).reverse.map (fun k ↦
           (⟨sepLevelComparators n family.net m₀ k⟩ :
             ComparatorNetwork (2 * m)).depth)).sum :=
-        Nat.add_le_add_left (depth_flatMap_le_sum _ _) _
-    _ = family.depth +
-        ((List.range K).map (fun k ↦
+        Nat.add_le_add (family.depth_le m) (depth_flatMap_le_sum _ _)
+    _ = d + ((List.range K).map (fun k ↦
           (⟨sepLevelComparators n family.net m₀ k⟩ :
             ComparatorNetwork (2 * m)).depth)).sum := by
         rw [List.map_reverse, List.sum_reverse]
-    _ ≤ family.depth + K * (2 * family.depth) := by
-        apply Nat.add_le_add_left
-        have hbound := List.sum_le_length_nsmul
-          ((List.range K).map (fun k ↦
-            (⟨sepLevelComparators n family.net m₀ k⟩ :
-              ComparatorNetwork (2 * m)).depth))
-          (2 * family.depth)
-          (by intro d hd
-              rw [List.mem_map] at hd
-              obtain ⟨k, _, rfl⟩ := hd
-              exact depth_sepLevelComparators_le family.depth_le m₀ k)
-        simp only [List.length_map, List.length_range] at hbound
-        exact_mod_cast hbound
-    _ = (2 * K + 1) * family.depth := by ring
+    _ ≤ d + ((List.range K).map (fun k ↦ fire k + ovl k)).sum :=
+        Nat.add_le_add_left (List.sum_le_sum (fun k _ ↦
+          depth_sepLevelComparators_le family.depth_le m₀ k)) _
+    _ = d + (((List.range K).map fire).sum + ((List.range K).map ovl).sum) := by
+        rw [List.sum_map_add]
+    _ ≤ d + (K * d + d) := Nat.add_le_add_left (Nat.add_le_add hfire (sum_overlap_le n m₀ K d)) _
+    _ = (numSepLevels γ + 3) * d := by ring
 
 
 /-! **Antitonicity** -/
@@ -287,8 +302,7 @@ theorem separatorDepth_antitone {γ₁ γ₂ : ℚ} (hγ₁ : 0 < γ₁) (hγ₂
     separatorDepth γ₂ ε hγ₂ hε ≤ separatorDepth γ₁ ε hγ₁ hε := by
   unfold separatorDepth
   apply Nat.mul_le_mul
-  · -- 2 * (numSepLevels γ₂ + 1) + 1 ≤ 2 * (numSepLevels γ₁ + 1) + 1
-    have := numSepLevels_antitone hγ₁ h; omega
+  · have := numSepLevels_antitone hγ₁ h; omega
   · -- halver depth antitone: ε/t₁ ≤ ε/t₂ since t₂ ≤ t₁
     have ht : sepTotalLayers γ₂ ≤ sepTotalLayers γ₁ := by
       unfold sepTotalLayers; have := numSepLevels_antitone hγ₁ h; omega

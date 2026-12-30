@@ -8,7 +8,7 @@ module
   `stageDepth p · 2^k / 2` from depth. The finish step adds at most `9 · 2^k / 2`.
 
   - `stage_size_le`: `2 · size ≤ 5 d 2^k` for one stage
-  - `seiferasNetwork_size_le`: `2 · size ≤ (5 d · stagesFactor · k + 9) 2^k`
+  - `seiferasNetwork_size_le`: `2 · size ≤ ⌈5 d · sa / sb⌉ · k · 2^k`
 -/
 
 public import AKS.Bags.Depth
@@ -87,7 +87,7 @@ theorem stages_size_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ) (ht : t 
 
 /-- The finish step has at most `9 · 2^k / 2` comparators. -/
 theorem finishAt_size_le (p : Params) (k : ℕ) :
-    2 * (finishAt p (stages p k (numStages p k)).value).net.size ≤ 9 * 2 ^ k := by
+    2 * (finishAt p (stages p k (numStages p k)).value).net.size ≤ 6 * 2 ^ k := by
   set pl := (stages p k (numStages p k)).value
   set fl := k - 3
   set bags := bagsAt k fl (by omega)
@@ -104,37 +104,53 @@ theorem finishAt_size_le (p : Params) (k : ℕ) :
       (by rw [bagsAt_level (List.mem_toFinset.mp ha), bagsAt_level (List.mem_toFinset.mp hb)])
   rw [e, mul_sum]
   calc ∑ b ∈ bags.toFinset, 2 * (mkNet b).size
-      ≤ ∑ b ∈ bags.toFinset, 9 * (subregs pl b).card := by
+      ≤ ∑ b ∈ bags.toFinset, 6 * (subregs pl b).card := by
         refine sum_le_sum fun b hb ↦ ?_
         have hbl : b.l = fl := bagsAt_level (List.mem_toFinset.mp hb)
         have hsize : b.size ≤ 8 := by
           unfold Bag.size; rw [hbl]; exact bagSize_finishLevel_le k
-        have hd := bitonicNetwork_depth_le_nine _
+        have hd := bitonicNetwork_depth_le_six _
           ((subregs_card_le_bagSize p k (numStages p k) b).trans hsize)
         have hs := size_le_half_n_mul_depth (bitonicNetwork (subregs pl b).card)
         rw [show (mkNet b).size = (bitonicNetwork (subregs pl b).card).size from
           ComparatorNetwork.scatterEmbed_size _ _ _]
         nlinarith
-    _ = 9 * ∑ b ∈ bags.toFinset, (subregs pl b).card := (mul_sum ..).symm
-    _ ≤ 9 * 2 ^ k := by
+    _ = 6 * ∑ b ∈ bags.toFinset, (subregs pl b).card := (mul_sum ..).symm
+    _ ≤ 6 * 2 ^ k := by
         rw [← card_biUnion hdisj]
         exact Nat.mul_le_mul_left _ ((card_le_card (subset_univ _)).trans (by simp))
 
-/-- **Size of the Seiferas network:** `2 · size ≤ (5 d · stagesFactor · k + 9) 2^k`. -/
-theorem seiferasNetwork_size_le (p : Params) (k : ℕ) (hk : 10 ≤ k) :
-    2 * (seiferasNetwork p k).size ≤
-      (5 * p.halverDepth * p.stagesFactor * k + 9) * 2 ^ k := by
+/-- Size constant `⌈5 d · sa / sb⌉`, with `d` the halver depth. -/
+def Params.sizeConst (p : Params) : ℕ := (5 * p.halverDepth * p.sa + p.sb - 1) / p.sb
+
+/-- **Size of the Seiferas network:** `2 · size ≤ ⌈5 d · sa / sb⌉ · k · 2^k`. -/
+theorem seiferasNetwork_size_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (hd : 2 ≤ p.halverDepth) :
+    2 * (seiferasNetwork p k).size ≤ p.sizeConst * k * 2 ^ k := by
   have h1 := stages_size_le p k hk (numStages p k) le_rfl
   have h2 := finishAt_size_le p k
-  have hT := Nat.mul_le_mul_right (5 * p.halverDepth * 2 ^ k) (numStages_le p k)
-  show 2 * ((stages p k (numStages p k)).net.comparators ++
-    (finishAt p (stages p k (numStages p k)).value).net.comparators).length ≤ _
-  rw [List.length_append]
-  simp only [ComparatorNetwork.size] at h1 h2
-  calc _ ≤ numStages p k * (5 * p.halverDepth * 2 ^ k) + 9 * 2 ^ k := by omega
-    _ ≤ p.stagesFactor * k * (5 * p.halverDepth * 2 ^ k) + 9 * 2 ^ k := by omega
-    _ = (5 * p.halverDepth * p.stagesFactor * k + 9) * 2 ^ k := by ring
+  have hT := numStages_add_two_le_ceil p k (by omega)
+  have ⟨_, hc⟩ := p.stagesCeil_spec k
+  have hb := p.hsb
+  set d := p.halverDepth
+  have hD : 5 * d * p.sa ≤ p.sb * p.sizeConst := le_mul_ceilDiv _ _ hb
+  have hsize : 2 * (seiferasNetwork p k).size ≤ (numStages p k * (5 * d) + 6) * 2 ^ k := by
+    show 2 * ((stages p k (numStages p k)).net.comparators ++
+      (finishAt p (stages p k (numStages p k)).value).net.comparators).length ≤ _
+    rw [List.length_append]
+    simp only [ComparatorNetwork.size] at h1 h2
+    have : numStages p k * (5 * d * 2 ^ k) = numStages p k * (5 * d) * 2 ^ k := by ring
+    nlinarith
+  refine hsize.trans (Nat.mul_le_mul_right _ ?_)
+  -- `sb (T · 5d + 6) ≤ 5d (sa k − sb − 1) + 6 sb ≤ 5d · sa · k ≤ sb · sizeConst · k`
+  have key : p.sb * (numStages p k * (5 * d) + 6) ≤ p.sb * (p.sizeConst * k) := by
+    set T := numStages p k
+    have h1 : p.sb * (T + 2) * (5 * d) ≤ (p.sa * k + p.sb - 1) * (5 * d) :=
+      Nat.mul_le_mul_right _ ((Nat.mul_le_mul_left _ hT).trans hc)
+    have h3 : 5 * d * p.sa * k ≤ p.sb * p.sizeConst * k := Nat.mul_le_mul_right k hD
+    have h4 : p.sa * k + p.sb - 1 + 1 = p.sa * k + p.sb := by omega
+    nlinarith
+  exact Nat.le_of_mul_le_mul_left key hb
 
-theorem seiferasParams_halverDepth : seiferasParams.halverDepth = 686 := by decide +kernel
+theorem seiferasParams_halverDepth : seiferasParams.halverDepth = 789 := by decide +kernel
 
 end

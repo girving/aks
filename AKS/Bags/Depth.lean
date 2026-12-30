@@ -37,50 +37,59 @@ def stageDepth (p : Params) : ℕ :=
 
 /-! **numStages Bound** -/
 
-/-- `numStages p k ≤ p.stagesFactor * k`.
+/-- `x ≤ b · ⌈x / b⌉`. -/
+theorem le_mul_ceilDiv (x b : ℕ) (hb : 0 < b) : x ≤ b * ((x + b - 1) / b) := by
+  have h1 := Nat.div_add_mod (x + b - 1) b
+  have h2 := Nat.mod_lt (x + b - 1) hb
+  omega
 
-    At stage `c * k` (where `c = stagesFactor`), capacity at level `k - 2` is
-    `2^k · ν^(ck) · A^(k-2) = (2 · ν^c)^k · A^(k-2) / A^k · A^k`...
-    Since `ν^c · 2A < 1` (by `stagesFactor_spec`), we get `(2 · ν^c · A)^k < 1`,
-    so `capacity(ck, k-2) < 1/A^2`, and `γ · capacity < γ/A^2 ≤ 1/2 < 1`. -/
-theorem numStages_le (p : Params) (k : ℕ) : numStages p k ≤ p.stagesFactor * k := by
+/-- `sb ≤ sa`: at least one stage per level, since `2Aν ≥ 5 > 1` (by `hC3`) and `2A > 1`. -/
+theorem Params.sb_le_sa (p : Params) : p.sb ≤ p.sa := by
   by_contra h; push Not at h
-  have h1 := numStages_pre p k (p.stagesFactor * k) h
-  -- But γ * capacity(c*k, k-2) < 1, contradiction
-  have h2 : p.γ * capacity p k (p.stagesFactor * k) (k - 2) < 1 := by
-    unfold capacity
-    set c := p.stagesFactor
-    have hνc := p.stagesFactor_spec  -- ν^c · 2A ≤ 1
-    have h2νcA : 2 * p.ν ^ c * p.A ≤ 1 := by linarith
-    rw [show p.ν ^ (c * k) = (p.ν ^ c) ^ k from by rw [pow_mul]]
-    have hν_pos := pow_pos p.hν_pos c
-    have hAk2 : p.A ^ (k - 2) ≤ p.A ^ k :=
-      pow_le_pow_right₀ (by linarith [p.hA]) (by omega)
-    have h2νcA_nn : 0 ≤ 2 * p.ν ^ c * p.A :=
-      mul_nonneg (mul_nonneg (by norm_num) (pow_nonneg p.hν_pos.le _)) (by linarith [p.hA])
-    calc p.γ * ((2:ℚ) ^ k * (p.ν ^ c) ^ k * p.A ^ (k - 2))
-        ≤ p.γ * ((2:ℚ) ^ k * (p.ν ^ c) ^ k * p.A ^ k) := by
-          apply mul_le_mul_of_nonneg_left _ p.hγ_pos.le
-          exact mul_le_mul_of_nonneg_left hAk2 (mul_nonneg (pow_nonneg (by positivity) _) (pow_nonneg hν_pos.le _))
-      _ = p.γ * (2 * p.ν ^ c * p.A) ^ k := by ring
-      _ ≤ (1/2) * 1 := by
-          apply mul_le_mul p.hγ_half (pow_le_one₀ h2νcA_nn h2νcA)
-            (pow_nonneg h2νcA_nn _) (by norm_num)
-      _ < 1 := by norm_num
-  linarith
+  have hA0 : (0:ℚ) < p.A := by linarith [p.hA]
+  have hA : (1:ℚ) < 2 * p.A := by linarith [p.hA]
+  have hνA : (1:ℚ) ≤ p.ν * (2 * p.A) := by
+    have h4 : (0:ℚ) ≤ 4 * p.γ * p.A := by have := p.hγ_pos; positivity
+    have h5 : 5 / (2 * p.A) ≤ p.ν := by linarith [p.hC3]
+    have h6 : 5 / (2 * p.A) * (2 * p.A) ≤ p.ν * (2 * p.A) :=
+      mul_le_mul_of_nonneg_right h5 (by linarith)
+    rw [div_mul_cancel₀ _ (by linarith)] at h6; linarith
+  have e : p.ν ^ p.sa * (2 * p.A) ^ p.sb =
+      (p.ν * (2 * p.A)) ^ p.sa * (2 * p.A) ^ (p.sb - p.sa) := by
+    rw [mul_pow p.ν, mul_assoc, ← pow_add, Nat.add_sub_cancel' h.le]
+  have h1 : 1 ≤ (p.ν * (2 * p.A)) ^ p.sa := one_le_pow₀ hνA
+  have h2 : 1 < (2 * p.A) ^ (p.sb - p.sa) := one_lt_pow₀ hA (by omega)
+  have := p.hsf; rw [e] at this; nlinarith
+
+/-- `⌈sa · k / sb⌉`, the stage budget for `2^k` wires. -/
+def Params.stagesCeil (p : Params) (k : ℕ) : ℕ := (p.sa * k + p.sb - 1) / p.sb
+
+theorem Params.stagesCeil_spec (p : Params) (k : ℕ) :
+    p.sa * k ≤ p.sb * p.stagesCeil k ∧ p.sb * p.stagesCeil k ≤ p.sa * k + p.sb - 1 := by
+  have hb := p.hsb
+  unfold Params.stagesCeil
+  exact ⟨le_mul_ceilDiv _ _ hb, Nat.mul_div_le _ _⟩
+
+/-- **Stages per level:** `numStages p k + 2 ≤ ⌈sa · k / sb⌉` for `k ≥ 2`. -/
+theorem numStages_add_two_le_ceil (p : Params) (k : ℕ) (hk : 2 ≤ k) :
+    numStages p k + 2 ≤ p.stagesCeil k := by
+  have ⟨h1, _⟩ := p.stagesCeil_spec k
+  have hba := p.sb_le_sa
+  have hb := p.hsb
+  apply numStages_add_two_le p k _ hk _ h1
+  by_contra h; push Not at h
+  have : p.sb * p.stagesCeil k < p.sb * 2 := Nat.mul_lt_mul_of_pos_left h hb
+  nlinarith
 
 /-! **Depth Bound Constant** -/
 
-/-- O(log n) depth constant: `(seiferasNetwork p k).depth ≤ p.depth * k`.
+/-- O(log n) depth constant `⌈sa · S / sb⌉` with `S = stageDepth p`:
+    `(seiferasNetwork p k).depth ≤ p.depth * k`.
 
-    Components:
-    - `p.stagesFactor * stageDepth p`: accounts for `numStages p k ≤ stagesFactor * k`
-      stages, each with depth ≤ `stageDepth p`
-    - `9`: finish depth — each subtree at level `k - 3` has
-      ≤ 8 registers (by `bagSize_finishLevel_le`), so `bitonicNetwork` has
-      depth ≤ `(⌈log₂ 8⌉)² = 9`. Subtrees are wire-disjoint. -/
+    There are at most `⌈sa · k / sb⌉ − 2` stages of depth `S`; the two spare stages pay for
+    the rounding and the finish step (bitonic sort on ≤ 8 wires, depth 6). -/
 def Params.depth (p : Params) : ℕ :=
-  p.stagesFactor * stageDepth p + 9
+  (p.sa * stageDepth p + p.sb - 1) / p.sb
 
 /-! **Helper: depth of networks on 1 wire** -/
 
@@ -341,17 +350,15 @@ theorem subregs_card_le_bagSize (p : Params) (k t : ℕ) (b : Bag k) :
 
 /-! **Finish depth bound** -/
 
-/-- `bitonicNetwork` on ≤ 8 elements has depth ≤ 9: `(⌈log₂ m⌉)² ≤ 9`. -/
-theorem bitonicNetwork_depth_le_nine (m : ℕ) (hm : m ≤ 8) :
-    (bitonicNetwork m).depth ≤ 9 := by
-  calc (bitonicNetwork m).depth
-      ≤ (Nat.clog 2 m) ^ 2 := bitonicNetwork_depth_le m
-    _ ≤ 9 := by
-        have : Nat.clog 2 m ≤ 3 := by
-          calc Nat.clog 2 m ≤ Nat.clog 2 8 := Nat.clog_mono_right 2 hm
-            _ = 3 := by decide
-        calc (Nat.clog 2 m) ^ 2 ≤ 3 ^ 2 := Nat.pow_le_pow_left this 2
-          _ = 9 := by norm_num
+/-- `bitonicNetwork` on ≤ 8 elements has depth ≤ 6: `3 · 4 / 2`. -/
+theorem bitonicNetwork_depth_le_six (m : ℕ) (hm : m ≤ 8) :
+    (bitonicNetwork m).depth ≤ 6 := by
+  have h : Nat.clog 2 m ≤ 3 :=
+    (Nat.clog_mono_right 2 hm).trans (by decide)
+  refine (bitonicNetwork_depth_le_triangle m).trans ?_
+  calc Nat.clog 2 m * (Nat.clog 2 m + 1) / 2 ≤ 3 * (3 + 1) / 2 :=
+        Nat.div_le_div_right (Nat.mul_le_mul h (by omega))
+    _ = 6 := by norm_num
 
 /-- `bagSize k (k - 3) ≤ 8`: each subtree at the finish level `k - 3` has ≤ 8 wires. -/
 theorem bagSize_finishLevel_le (k : ℕ) : bagSize k (k - 3) ≤ 8 := by
@@ -362,15 +369,15 @@ theorem bagSize_finishLevel_le (k : ℕ) : bagSize k (k - 3) ≤ 8 := by
     calc 2 ^ k ≤ 2 ^ 2 := Nat.pow_le_pow_right (by omega) (by omega)
       _ ≤ 8 := by omega
 
-/-- Depth of the finish step is bounded by 9.
+/-- Depth of the finish step is bounded by 6.
 
     Each subtree at level `k - 3` has at most `bagSize k (k-3) = 8`
     registers (by `subregs_card_le_bagSize`).
-    `bitonicNetwork` on ≤ 8 items has depth ≤ 9.
+    `bitonicNetwork` on ≤ 8 items has depth ≤ 6.
     Subtrees at the same level are wire-disjoint (by `subregs_disjoint`),
     so all bitonic sorts execute in parallel via `depth_flatMap_disjoint`. -/
 theorem finishAt_depth_le (p : Params) (k : ℕ) :
-    (finishAt p (stages p k (numStages p k)).value).net.depth ≤ 9 := by
+    (finishAt p (stages p k (numStages p k)).value).net.depth ≤ 6 := by
   set T := numStages p k
   set pl := (stages p k T).value
   set fl := k - 3
@@ -386,16 +393,16 @@ theorem finishAt_depth_le (p : Params) (k : ℕ) :
   rw [hnet, show (List.map (fun b ↦ mkNet b) bags).flatMap ComparatorNetwork.comparators =
     bags.flatMap (fun b ↦ (mkNet b).comparators) from by simp [List.flatMap_map]]
   -- Apply depth_flatMap_disjoint
-  apply depth_flatMap_disjoint bags (fun b ↦ (mkNet b).comparators) 9
-  · -- Per-bag depth: bitonicNetwork on ≤ 8 items has depth ≤ 9
+  apply depth_flatMap_disjoint bags (fun b ↦ (mkNet b).comparators) 6
+  · -- Per-bag depth: bitonicNetwork on ≤ 8 items has depth ≤ 6
     intro b hb
-    show (mkNet b).depth ≤ 9
+    show (mkNet b).depth ≤ 6
     have hbl : b.l = fl := bagsAt_level hb
     have hsize : b.size ≤ 8 := by
       unfold Bag.size; rw [hbl]; exact bagSize_finishLevel_le k
     calc (mkNet b).depth
         ≤ (bitonicNetwork (subregs pl b).card).depth := depth_scatterEmbed_le _ _ _
-      _ ≤ 9 := bitonicNetwork_depth_le_nine _
+      _ ≤ 6 := bitonicNetwork_depth_le_six _
           ((subregs_card_le_bagSize p k T b).trans hsize)
   · -- Wire disjointness: comparators from different bags touch disjoint subregs
     apply (bagsAt_nodup (by omega : fl ≤ k)).pairwise_of_forall_ne
@@ -419,41 +426,48 @@ theorem finishAt_depth_le (p : Params) (k : ℕ) :
 
     where `n = 2^k`, so `k = log₂ n` and the depth is O(log n).
 
-    Proof: decompose into stages + finish via `depth_append`, bound
-    each part, then use `numStages_le` and algebra. -/
-theorem seiferasNetwork_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) :
+    Proof: stages + finish via `depth_append`; at most `⌈sa k / sb⌉ − 2` stages of depth `S`
+    (`numStages_add_two_le_ceil`), and `6 ≤ S` absorbs the finish step and the rounding. -/
+theorem seiferasNetwork_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (hS : 6 ≤ stageDepth p) :
     (seiferasNetwork p k).depth ≤ p.depth * k := by
-  -- k ≥ 10 ≥ 1, so write k = k' + 1
-  obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
-  set T := numStages p (k' + 1)
-  -- depth ≤ stages depth + finish depth
+  set T := numStages p k
+  set S := stageDepth p
   have h_decomp :=
-    depth_append (stages p (k' + 1) T).net
-      (finishAt p (stages p (k' + 1) T).value).net
-  -- stages depth ≤ T * stageDepth
-  have h_stages := stages_depth_le p (k' + 1) hk T le_rfl
-  -- finish depth ≤ 9
-  have h_finish := finishAt_depth_le p (k' + 1)
-  -- T ≤ stagesFactor * (k' + 1)
-  have h_T := numStages_le p (k' + 1)
-  -- Assembly
-  calc (seiferasNetwork p (k' + 1)).depth
-      ≤ (stages p (k' + 1) T).net.depth +
-        (finishAt p (stages p (k' + 1) T).value).net.depth := h_decomp
-    _ ≤ T * stageDepth p + 9 := Nat.add_le_add h_stages h_finish
-    _ ≤ p.stagesFactor * (k' + 1) * stageDepth p + 9 :=
-        Nat.add_le_add_right (Nat.mul_le_mul_right _ h_T) 9
-    _ ≤ p.stagesFactor * (k' + 1) * stageDepth p + 9 * (k' + 1) := by omega
-    _ = (p.stagesFactor * stageDepth p + 9) * (k' + 1) := by ring
-    _ = p.depth * (k' + 1) := by unfold Params.depth; ring
+    depth_append (stages p k T).net (finishAt p (stages p k T).value).net
+  have h_stages := stages_depth_le p k hk T le_rfl
+  have h_finish := finishAt_depth_le p k
+  have hT := numStages_add_two_le_ceil p k (by omega)
+  have ⟨_, hc⟩ := p.stagesCeil_spec k
+  have hb := p.hsb
+  -- `sb · depth ≥ sa · S`
+  have hD : p.sa * S ≤ p.sb * p.depth := le_mul_ceilDiv _ _ hb
+  have hdepth : (seiferasNetwork p k).depth ≤ T * S + 6 :=
+    h_decomp.trans (Nat.add_le_add h_stages h_finish)
+  refine hdepth.trans ?_
+  -- `sb (T S + 6) ≤ sb (C − 2) S + 6 sb ≤ (sa k − sb − 1) S + 6 sb ≤ sa k S ≤ sb · depth · k`
+  have key : p.sb * (T * S + 6) ≤ p.sb * (p.depth * k) := by
+    set C := p.stagesCeil k
+    have h1 : p.sb * (T + 2) ≤ p.sb * C := Nat.mul_le_mul_left _ hT
+    have h2 : p.sb * (T + 2) * S ≤ (p.sa * k + p.sb - 1) * S :=
+      Nat.mul_le_mul_right S (h1.trans hc)
+    have h3 : p.sa * k * S ≤ p.sb * p.depth * k := by
+      calc p.sa * k * S = p.sa * S * k := by ring
+        _ ≤ p.sb * p.depth * k := Nat.mul_le_mul_right k hD
+    have h4 : p.sa * k + p.sb - 1 + 1 = p.sa * k + p.sb := by
+      have : 1 ≤ p.sa * k + p.sb := by omega
+      omega
+    nlinarith
+  exact Nat.le_of_mul_le_mul_left key hb
 
 /-! **Concrete Depth Bound** -/
 
-/-- The exact value of `seiferasParams.depth`: `7` stages per level of `15` halver layers of depth
-    `686`, plus `9`. -/
-theorem seiferasParams_depth_eq : seiferasParams.depth = 72039 := by decide +kernel
+/-- The exact value of `seiferasParams.depth`: `⌈(1223/361) · 10 · 789⌉`, i.e. `1223/361` stages
+    per level, each of `10` halver layers of depth `789` (`ε₀ = 1/2025`). -/
+theorem seiferasParams_depth_eq : seiferasParams.depth = 26730 := by decide +kernel
+
+theorem seiferasParams_stageDepth : 6 ≤ stageDepth seiferasParams := by decide +kernel
 
 /-- Concrete bound on `seiferasParams.depth` -/
-theorem seiferasParams_depth_le : seiferasParams.depth ≤ 72039 := seiferasParams_depth_eq.le
+theorem seiferasParams_depth_le : seiferasParams.depth ≤ 26730 := seiferasParams_depth_eq.le
 
 end

@@ -538,26 +538,18 @@ private theorem large_cap_interior_slack (p : Params) (cap : ℚ)
   have h4 : 2 / p.A * p.A = 2 := by field_simp
   linarith
 
-/-- Leaf-children large-cap: `cap/(2A) + 4 ≤ ν·cap` when `A ≤ cap` and `γA² ≥ 1`.
-    Slack = `(ν - 1/(2A))·cap ≥ (4γA + 2/A)·A = 4γA² + 2 ≥ 6 ≥ 4`. -/
+/-- Leaf-children large-cap: `cap/(2A) + 4 ≤ ν·cap` when `A ≤ cap`.
+    Slack = `(ν - 1/(2A))·cap ≥ (ν - 1/(2A))·A = νA - 1/2 ≥ 4` by `hleaf`. -/
 private theorem large_cap_leaf_slack (p : Params) (cap : ℚ)
     (hcap : p.A ≤ cap) :
     1 / (2 * p.A) * cap + 4 ≤ p.ν * cap := by
   have hA : (0 : ℚ) < p.A := by linarith [p.hA]
-  have h1 : p.ν - 1 / (2 * p.A) ≥ 4 * p.γ * p.A + 2 / p.A := by
-    have : 5 / (2 * p.A) - 1 / (2 * p.A) = 2 / p.A := by field_simp; ring
-    linarith [p.hC3]
-  have cap_nonneg : 0 ≤ cap := le_trans (by positivity : 0 ≤ p.A) hcap
+  have hslack : (4 : ℚ) ≤ (p.ν - 1 / (2 * p.A)) * p.A := by
+    have : (p.ν - 1 / (2 * p.A)) * p.A = p.ν * p.A - 1 / 2 := by field_simp
+    rw [this]; linarith [p.hleaf]
   have slack_nonneg : 0 ≤ p.ν - 1 / (2 * p.A) := by
-    nlinarith [p.hγ_pos, p.hC3, show (0 : ℚ) < 2 / p.A from by positivity]
-  have h3 : (4 * p.γ * p.A + 2 / p.A) * p.A ≤ (p.ν - 1 / (2 * p.A)) * cap :=
-    mul_le_mul h1 hcap (by nlinarith [p.hγ_pos]) slack_nonneg
-  have hA_ne : p.A ≠ 0 := ne_of_gt hA
-  have h4 : 4 * p.γ * p.A ^ 2 + 2 ≤ p.ν * cap - 1 / (2 * p.A) * cap := by
-    have : (4 * p.γ * p.A + 2 / p.A) * p.A = 4 * p.γ * p.A ^ 2 + 2 := by
-      rw [add_mul, mul_assoc, mul_assoc, div_mul_cancel₀ _ hA_ne]; ring
-    linarith
-  nlinarith [p.hA2_le]
+    by_contra h; push Not at h; nlinarith
+  nlinarith [mul_le_mul_of_nonneg_left hcap slack_nonneg]
 
 /-- Small-cap: `4γA·cap ≤ ν·cap`. Follows directly from `4γA ≤ ν` (from `hC3`). -/
 private theorem small_cap_slack (p : Params) (cap : ℚ) (hcap : 0 ≤ cap) :
@@ -680,7 +672,7 @@ theorem bagCard_le_capacity (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
                 Nat.floor_le (mul_nonneg p.hγ_pos.le (capacity_nonneg p k t 1))
               have h3 : p.γ * capacity p k t 1 = p.γ * p.A * cap 0 := by
                 rw [capacity_succ]; ring
-              push_cast at h1; nlinarith
+              nlinarith
             · -- Non-root large cap
               have hl1 : 1 ≤ l := by omega
               have hfp := hfp_bound hl1
@@ -820,7 +812,6 @@ theorem bagCard_le_capacity (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
               have h2 := Nat.floor_le (mul_nonneg p.hγ_pos.le (capacity_nonneg p k t (l + 1)))
               have h3 : p.γ * capacity p k t (l + 1) = p.γ * p.A * cap l := by
                 rw [capacity_succ]; ring
-              push_cast at h1
               -- rebagCard ≤ 2·splitParentCard + 0 ≤ 2·2γA·cap = 4γA·cap ≤ ν·cap
               have hbd : 2 * (splitParentCard (sz (l + 1)) (⌊p.γ * capacity p k t (l + 1)⌋₊) : ℚ) +
                   (splitChildCard (sz (l - 1)) (f (l - 1)) : ℚ) ≤ 4 * p.γ * p.A * cap l := by
@@ -833,7 +824,7 @@ theorem bagCard_le_capacity (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
 theorem numStages_hfl (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
     (ht : t ≤ numStages p k) :
     p.A ≤ capacity p k t ((k - 2)) := by
-  have hpos := numStages_pos p k hk
+  have hpos := numStages_pos p k (by omega)
   have hpre := numStages_pre p k (numStages p k - 1) (by omega)
   -- cap(ns-1, cl) = cap(ns, cl) / ν
   have hcap_rel : capacity p k (numStages p k - 1) ((k - 2)) =
@@ -845,21 +836,17 @@ theorem numStages_hfl (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
           rw [← pow_succ, Nat.sub_one_add_one_eq_of_pos hpos]
   rw [hcap_rel] at hpre
   set cns := capacity p k (numStages p k) ((k - 2))
-  -- 1 ≤ γ * (cns/ν) → ν/γ ≤ cns
+  -- 1 ≤ γc * (cns/ν) → ν/γc ≤ cns
   have hν_ne : p.ν ≠ 0 := ne_of_gt p.hν_pos
-  have hνγ_le : p.ν / p.γ ≤ cns := by
-    rw [div_le_iff₀ p.hγ_pos]
+  have hνγ_le : p.ν / p.γc ≤ cns := by
+    rw [div_le_iff₀ p.γc_pos]
     have h := mul_le_mul_of_nonneg_left hpre (show (0:ℚ) ≤ p.ν by linarith [p.hν_pos])
     simp only [mul_one] at h
-    have heq : p.ν * (p.γ * (cns / p.ν)) = cns * p.γ := by field_simp
+    have heq : p.ν * (p.γc * (cns / p.ν)) = cns * p.γc := by field_simp
     linarith
-  -- A ≤ ν/γ from hC3: ν ≥ 4γA ≥ γA
-  have hA_le_νγ : p.A ≤ p.ν / p.γ := by
-    rw [le_div_iff₀ p.hγ_pos]
-    have h5 := p.hC3; have hA : (0:ℚ) < p.A := by linarith [p.hA]
-    have h6 : (0:ℚ) ≤ 5 / (2 * p.A) := div_nonneg (by norm_num) (by linarith)
-    have h7 : p.A * p.γ ≤ 4 * p.γ * p.A := by nlinarith [p.hγ_pos]
-    linarith
+  -- A ≤ ν/γc from `γc · A ≤ ν`
+  have hA_le_νγ : p.A ≤ p.ν / p.γc := by
+    rw [le_div_iff₀ p.γc_pos]; linarith [p.γc_A_le]
   exact le_trans hA_le_νγ (le_trans hνγ_le (numStages_cap_mono p k t _ ht))
 
 end
