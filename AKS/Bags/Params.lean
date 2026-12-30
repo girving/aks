@@ -81,12 +81,14 @@ structure Params where
   /-- `ν^sa · (2A)^sb ≤ 1`, i.e. `sa / sb ≥ log_{1/ν}(2A)`. -/
   hsf : ν ^ sa * (2 * A) ^ sb ≤ 1
 
-/-- Concrete satisfying values from Seiferas (2009), p.6:
-    `γ = 1/100, ε = 1/100, ν = 13/20, A = 10`. -/
+/-- Concrete parameters, tuned for depth (`scripts/constants/search.py`, `docs/constants.md`).
+    `γ = 1/255` is just above `1/256`, so separators use `sepLevels γ = 7` prefix/suffix levels
+    (`8` halver layers), and `ε = 8/2025` gives each halver `ε₀ = 1/2025`. Seiferas (2009, p.6)
+    uses `γ = 1/100, ε = 1/100, ν = 13/20, A = 10`. -/
 def seiferasParams : Params where
-  γ := 1 / 256
-  ε := 1 / 225
-  ν := 497 / 1250
+  γ := 1 / 255
+  ε := 8 / 2025
+  ν := 3983 / 10000
   A := 91 / 8
   hγ_pos := by decide +kernel
   hγ_half := by decide +kernel
@@ -101,8 +103,8 @@ def seiferasParams : Params where
   hC4_eq1 := by decide +kernel
   hC_bound := by decide +kernel
   hleaf := by decide +kernel
-  sa := 1223
-  sb := 361
+  sa := 1300
+  sb := 383
   hsb := by decide +kernel
   hsf := by decide +kernel
 

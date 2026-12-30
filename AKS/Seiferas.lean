@@ -11,11 +11,11 @@ module
 
   Four results:
   1. `network_sorts`: the network sorts all inputs
-  2. `network_depth_le`: `depth ≤ 24057 * ⌈log₂ n⌉`  (O(log n))
-  3. `network_size_le`: `size ≤ 10692 * n * ⌈log₂ n⌉`  (O(n log n)), by counting comparators
+  2. `network_depth_le`: `depth ≤ 21425 * ⌈log₂ n⌉`  (O(log n))
+  3. `network_size_le`: `size ≤ 10713 * n * ⌈log₂ n⌉`  (O(n log n)), by counting comparators
      (`seiferasNetwork_size_le`). For `n` not a power of two the network is built on
      `2^⌈log₂ n⌉ < 2n` wires, which costs up to a factor of `2`.
-  4. `network_size_le_pow2`: `2 * size ≤ 10692 * k * n` for `n = 2^k ≥ 1024`
+  4. `network_size_le_pow2`: `2 * size ≤ 10713 * k * n` for `n = 2^k ≥ 1024`
 -/
 
 public import AKS.Bags.Size
@@ -48,8 +48,8 @@ theorem network_sorts (n : ℕ) : (network n).Sorts := by
 /-! **Depth** -/
 
 theorem network_depth_le (n : ℕ) :
-    (network n).depth ≤ 24057 * Nat.clog 2 n := by
-  set C := 24057
+    (network n).depth ≤ 21425 * Nat.clog 2 n := by
+  set C := 21425
   unfold network; split
   case isTrue h =>
     have hk : 10 ≤ Nat.clog 2 n :=
@@ -69,15 +69,15 @@ theorem network_depth_le (n : ℕ) :
 
 /-! **Size** -/
 
-/-- The Seiferas network on `2^k` wires: `2 · size ≤ 10692 · k · 2^k`. -/
+/-- The Seiferas network on `2^k` wires: `2 · size ≤ 10713 · k · 2^k`. -/
 theorem seiferas_size_le (k : ℕ) (hk : 10 ≤ k) :
-    2 * (seiferasNetwork seiferasParams k).size ≤ 10692 * k * 2 ^ k := by
+    2 * (seiferasNetwork seiferasParams k).size ≤ 10713 * k * 2 ^ k := by
   have h := seiferasNetwork_size_le seiferasParams k hk (by rw [seiferasParams_sepSizeFactor]; omega)
-  rwa [show seiferasParams.sizeConst = 10692 by decide +kernel] at h
+  rwa [show seiferasParams.sizeConst = 10713 by decide +kernel] at h
 
-/-- For `n = 2^k ≥ 1024`, nothing is cut off: `2 · size ≤ 10692 · k · n`. -/
+/-- For `n = 2^k ≥ 1024`, nothing is cut off: `2 · size ≤ 10713 · k · n`. -/
 theorem network_size_le_pow2 (k : ℕ) (hk : 10 ≤ k) :
-    2 * (network (2 ^ k)).size ≤ 10692 * k * 2 ^ k := by
+    2 * (network (2 ^ k)).size ≤ 10713 * k * 2 ^ k := by
   have h1024 : 1024 ≤ 2 ^ k :=
     (show 1024 = 2 ^ 10 by norm_num) ▸ Nat.pow_le_pow_right (by norm_num) hk
   unfold network
@@ -87,7 +87,7 @@ theorem network_size_le_pow2 (k : ℕ) (hk : 10 ≤ k) :
   exact seiferas_size_le k hk
 
 theorem network_size_le (n : ℕ) :
-    (network n).size ≤ 10692 * n * Nat.clog 2 n := by
+    (network n).size ≤ 10713 * n * Nat.clog 2 n := by
   unfold network; split
   case isTrue h =>
     set k := Nat.clog 2 n
@@ -103,7 +103,7 @@ theorem network_size_le (n : ℕ) :
       omega
     have hs := (Nat.mul_le_mul_left 2 (restrictWires_size_le _ n
       (Nat.le_pow_clog (by omega) n))).trans (seiferas_size_le k hk)
-    have := Nat.mul_le_mul_left (10692 * k) h2k
+    have := Nat.mul_le_mul_left (10713 * k) h2k
     nlinarith
   case isFalse h =>
     set k := Nat.clog 2 n
@@ -118,8 +118,8 @@ theorem network_size_le (n : ℕ) :
 
 /-- A pure theorem (no defs) for use with https://github.com/leanprover/comparator -/
 theorem networks_exist (n : ℕ) : ∃ net : ComparatorNetwork n, net.Sorts ∧
-    net.depth ≤ 24057 * Nat.clog 2 n ∧
-    net.size ≤ 10692 * n * Nat.clog 2 n :=
+    net.depth ≤ 21425 * Nat.clog 2 n ∧
+    net.size ≤ 10713 * n * Nat.clog 2 n :=
   ⟨network n, network_sorts n, network_depth_le n, network_size_le n⟩
 
 end

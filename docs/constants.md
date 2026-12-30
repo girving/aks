@@ -26,7 +26,8 @@ constraints (`AKS/Bags/Params.lean`).
 | + real-valued L | ≈ 30,400 (different optimum) |
 | + drop `γA² ≥ 1` (needs `νA ≥ 9/2`, convergence tweak), real L | ≈ 26,700 |
 | Proved in Lean (`f63e42d`) | 26730 |
-| Separator with disjoint prefix and suffix halvers (10 → L + 1 = 9 layers) | **24057** |
+| Separator with disjoint prefix and suffix halvers (10 → L + 1 = 9 layers) | 24057 |
+| Retuned for the new separator: `γ = 1/255`, `L = 7`, 8 layers | **21425** |
 
 Proved parameters: `A = 91/8, γ = 1/256, ε = 1/225, ν = 497/1250`, stages per level
 `sa/sb = 1223/361 ≈ 3.388` (`L = 3.38776`); `K = 8`, `ε₀ = 1/2025`; halver `LPS.cfg2025`:
@@ -45,9 +46,12 @@ boundary is `T` once `⌈m / 2^L⌉ ≤ T`, true for `m ≥ sepSmall γ L = ⌈2
 below that the separator is a bitonic sort (depth `sortDepth (2 · sepSmall)`, `45` here).
 Size: one full halver plus `Σ ⌈m / 2^i⌉ ≤ 3m` per level sum, so `4 m d`.
 
-Next: `L` drops to `7` when `γ > 1/256` (e.g. `γ = 1/255`): `8` layers, about `11%` less,
-but `ε₀ = ε / 8` changes the halver and `γ` changes the bag tree. Retune with the scripts
-(update their layer model to `L + 1` with `2^(L+1) γ > 1`).
+Retuned (done): `scripts/constants/search.py` now models `L + 1` layers with `2^(L+1) γ > 1`.
+Its optimum is `L = 7`, `γ` just above `1/256`, `A ≈ 11.3`, `H = 789`, real-valued C ≈ 21357;
+the runner-up uses a `739`-deep halver at `γ ≈ 1/219` (C ≈ 21376), not worth a new config.
+Proved: `A = 91/8, γ = 1/255, ε = 8/2025, ν = 3983/10000, sa/sb = 1300/383 ≈ 3.394`,
+`C = ⌈1300 · 8 · 789 / 383⌉ = 21425`, size constant `⌈3156 · 1300 / 383⌉ = 10713` (up from
+`10692`: the stage ratio rose from `3.388` to `3.394`, and size has no layer count to gain).
 
 ## Findings
 
@@ -118,3 +122,23 @@ but `ε₀ = ε / 8` changes the halver and `γ` changes the bag tree. Retune wi
     subtree lies below/above its ancestor's upper/lower median), both 0 violations for k ≤ 12.
     "Every wire stays native" is false. The mixed-bag excess over `5R` reaches 11%, 13%, 15% of
     `n` for k = 10, 12, 14, absorbed by slack elsewhere (full bags average ≈ 3.2, not 5).
+
+## Merge slack (noted 30 Dec 2026)
+
+Each halver merge round combines `2^l` sorted runs of length `2^a` by a binary tree of bitonic
+merges: depth `l·a + l(l+1)/2` (`171` for `a = 14, l = 9`), against a lower bound of about
+`a + l = 23`. A shallower multiway merger is a real target. Also, the mixing argument
+(`block_step_le`) only needs each block's zeros spread evenly over its `D` label classes between
+rounds; only the last round needs a sorted block, so intermediate rounds could use a cheaper
+balancing network.
+
+## Idea 5: direct block separator
+
+Generalizing `excess_shift_le` from threshold `1/2` to `γ` (take `s = γ − p − (Tδ+σ) + 2εp` in
+`sum_excess_le`; worst case `p = γ`) gives a one-network `(γ, ε)`-separator under
+
+    (1 − γ) β^{2T} + 4ε(Tδ + σ) ≤ 4ε²γ,
+
+with the halver's `β^{2T} + 8ε(Tδ+σ) ≤ 4ε²` as `γ = 1/2`. It is then also an `ε`-halver.
+Search: `scripts/constants/direct.py`.
+
