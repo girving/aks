@@ -108,12 +108,12 @@ lemma depthStep_preserves_nonoverlap {n : ℕ}
     (wt : Fin n → ℕ) (d : ℕ) :
     (depthStep (wt, d) c₁).1 c₂.i = wt c₂.i ∧
     (depthStep (wt, d) c₁).1 c₂.j = wt c₂.j := by
-  unfold Comparator.overlaps at hno; push_neg at hno
+  unfold Comparator.overlaps at hno; push Not at hno
   obtain ⟨h1, h2, h3, h4⟩ := hno
   simp only [depthStep, Function.update_apply]
   refine ⟨?_, ?_⟩
-  · rw [if_neg (Ne.symm h3), if_neg (Ne.symm h1)]
-  · rw [if_neg (Ne.symm h4), if_neg (Ne.symm h2)]
+  · rw [ite_eq_right (Ne.symm h3), ite_eq_right (Ne.symm h1)]
+  · rw [ite_eq_right (Ne.symm h4), ite_eq_right (Ne.symm h2)]
 
 /-- Processing one non-overlapping layer: if all wire times relevant to the
     layer's comparators are ≤ `d`, then afterward all wire times are ≤ `d + 1`
@@ -367,18 +367,18 @@ lemma foldl_shiftEmbed_eq {m n : ℕ} (cs : List (Comparator m))
       simp only [depthStep, Function.update_apply, h_ci, h_cj]
       by_cases hjj : j = c.j
       · have : (⟨offset + j.val, by omega⟩ : Fin n) = c'.j := by subst hjj; rfl
-        rw [if_pos this, if_pos hjj]
+        rw [ite_eq_left this, ite_eq_left hjj]
       · have : (⟨offset + j.val, by omega⟩ : Fin n) ≠ c'.j := by
           intro heq; apply hjj; ext
           have := congr_arg Fin.val heq; simp [c'] at this; omega
-        rw [if_neg this, if_neg hjj]
+        rw [ite_eq_right this, ite_eq_right hjj]
         by_cases hji : j = c.i
         · have : (⟨offset + j.val, by omega⟩ : Fin n) = c'.i := by subst hji; rfl
-          rw [if_pos this, if_pos hji]
+          rw [ite_eq_left this, ite_eq_left hji]
         · have : (⟨offset + j.val, by omega⟩ : Fin n) ≠ c'.i := by
             intro heq; apply hji; ext
             have := congr_arg Fin.val heq; simp [c'] at this; omega
-          rw [if_neg this, if_neg hji, hwt j]
+          rw [ite_eq_right this, ite_eq_right hji, hwt j]
     -- Apply IH: use c'.2 as the running max so Prod.mk.eta works on the LHS
     have step := ih (depthStep (wt₀, dm) c).1 (depthStep (wt, dm) c').1
       (depthStep (wt, dm) c').2 hwt_step
@@ -433,16 +433,16 @@ lemma foldl_scatterEmbed_eq {m n : ℕ} (cs : List (Comparator m))
       simp only [depthStep, Function.update_apply, h_ci, h_cj]
       by_cases hjj : j = c.j
       · have : f j = c'.j := by subst hjj; rfl
-        rw [if_pos this, if_pos hjj]
+        rw [ite_eq_left this, ite_eq_left hjj]
       · have : f j ≠ c'.j := by
           intro heq; apply hjj; exact f.injective heq
-        rw [if_neg this, if_neg hjj]
+        rw [ite_eq_right this, ite_eq_right hjj]
         by_cases hji : j = c.i
         · have : f j = c'.i := by subst hji; rfl
-          rw [if_pos this, if_pos hji]
+          rw [ite_eq_left this, ite_eq_left hji]
         · have : f j ≠ c'.i := by
             intro heq; apply hji; exact f.injective heq
-          rw [if_neg this, if_neg hji, hwt j]
+          rw [ite_eq_right this, ite_eq_right hji, hwt j]
     -- Apply IH
     have step := ih (depthStep (wt₀, dm) c).1 (depthStep (wt, dm) c').1
       (depthStep (wt, dm) c').2 hwt_step
@@ -489,7 +489,7 @@ lemma foldl_untouched_wire {n : ℕ} (cs : List (Comparator n))
     simp only [List.foldl_cons]
     have ⟨hki, hkj⟩ := hk c (List.mem_cons.mpr (.inl rfl))
     have hstep : (depthStep (wt, dm) c).1 k = wt k := by
-      simp only [depthStep, Function.update_apply, if_neg hkj, if_neg hki]
+      simp only [depthStep, Function.update_apply, ite_eq_right hkj, ite_eq_right hki]
     rw [ih _ _ (fun c' hc' => hk c' (List.mem_cons_of_mem c hc')), hstep]
 
 /-- When wire times agree on all wires of `cs`, the running max is bounded by

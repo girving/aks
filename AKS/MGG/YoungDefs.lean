@@ -113,13 +113,13 @@ theorem psiWeight_mul_comm (n α₁ α₂ β₁ β₂ : ℕ) :
   have hsq : √2 * √2 = 2 := mul_self_sqrt (by norm_num)
   unfold psiWeight
   by_cases h1 : zmodDistGt n α₁ α₂ β₁ β₂ = true
-  · rw [if_pos h1, if_neg (by simp [zmodDistGt_antisymm n α₁ α₂ β₁ β₂ h1]),
-      if_pos h1]; nlinarith [sqrt_pos.mpr (show (0:ℝ) < 2 by norm_num)]
-  · rw [if_neg h1]
+  · rw [ite_eq_left h1, ite_eq_right (by simp [zmodDistGt_antisymm n α₁ α₂ β₁ β₂ h1]),
+      ite_eq_left h1]; nlinarith [sqrt_pos.mpr (show (0:ℝ) < 2 by norm_num)]
+  · rw [ite_eq_right h1]
     by_cases h2 : zmodDistGt n β₁ β₂ α₁ α₂ = true
-    · rw [if_pos h2, if_pos h2]
+    · rw [ite_eq_left h2, ite_eq_left h2]
       nlinarith [sqrt_pos.mpr (show (0:ℝ) < 2 by norm_num)]
-    · rw [if_neg h2, if_neg h1, if_neg h2]; ring
+    · rw [ite_eq_right h2, ite_eq_right h1, ite_eq_right h2]; ring
 
 /-- Each ψ value is positive. -/
 theorem psiWeight_pos (n α₁ α₂ β₁ β₂ : ℕ) : 0 < psiWeight n α₁ α₂ β₁ β₂ := by
@@ -178,7 +178,7 @@ lemma abs_cos_eq_cos_zmodDist (n a : ℕ) (ha : a < n) (hn : 0 < n) :
     · have : 2 * (a : ℝ) ≤ n := by
         have := Nat.cast_le (α := ℝ).mpr h; rw [Nat.cast_sub ha.le] at this; linarith
       rw [div_le_div_iff₀ hn' two_pos]; nlinarith
-  · push_neg at h
+  · push Not at h
     rw [min_eq_right h.le, show π * (↑(n - a) : ℝ) / ↑n = π - π * ↑a / ↑n from by
       rw [Nat.cast_sub ha.le]; field_simp]
     rw [cos_pi_sub, abs_of_nonpos]
@@ -265,7 +265,7 @@ lemma psiWeight_le_one_of_not_gt (n α₁ α₂ β₁ β₂ : ℕ)
     (h : zmodDistGt n α₁ α₂ β₁ β₂ = false) : psiWeight n α₁ α₂ β₁ β₂ ≤ 1 := by
   have hsq : (√2 : ℝ) ^ 2 = 2 := sq_sqrt (by norm_num : (0:ℝ) ≤ 2)
   unfold psiWeight
-  rw [if_neg (Bool.eq_false_iff.mp h)]
+  rw [ite_eq_right (Bool.eq_false_iff.mp h)]
   split
   · nlinarith [sq_nonneg (√2 - 2)]
   · linarith
@@ -273,13 +273,13 @@ lemma psiWeight_le_one_of_not_gt (n α₁ α₂ β₁ β₂ : ℕ)
 /-- `psiWeight` equals `√2` when `α` IS farther from axes than `β`. -/
 lemma psiWeight_eq_sqrt2_of_gt (n α₁ α₂ β₁ β₂ : ℕ)
     (h : zmodDistGt n α₁ α₂ β₁ β₂ = true) : psiWeight n α₁ α₂ β₁ β₂ = √2 := by
-  unfold psiWeight; rw [if_pos h]
+  unfold psiWeight; rw [ite_eq_left h]
 
 /-- `psiWeight` equals `√2/2` when `β` IS farther from axes than `α`. -/
 lemma psiWeight_eq_sqrt2_div2_of_rev_gt (n α₁ α₂ β₁ β₂ : ℕ)
     (h1 : zmodDistGt n α₁ α₂ β₁ β₂ = false)
     (h2 : zmodDistGt n β₁ β₂ α₁ α₂ = true) : psiWeight n α₁ α₂ β₁ β₂ = √2 / 2 := by
-  unfold psiWeight; rw [if_neg (Bool.eq_false_iff.mp h1), if_pos h2]
+  unfold psiWeight; rw [ite_eq_right (Bool.eq_false_iff.mp h1), ite_eq_left h2]
 
 /-- When S₂ preserves the first coordinate (`s2.1 = α₁`), `zmodDistGt` reduces to
     comparing the second coordinate distances. -/
@@ -331,8 +331,8 @@ theorem zd_sub (n a δ : ℕ) (ha : a < n) (hδ : δ < n) :
     min ((a + n - δ) % n) (n - (a + n - δ) % n) =
     if a < δ then min (a + n - δ) (δ - a) else min (a - δ) (n - a + δ) := by
   by_cases h : a < δ
-  · rw [if_pos h, Nat.mod_eq_of_lt (by omega)]; simp only [Nat.min_def]; split_ifs <;> omega
-  · rw [if_neg h, show a + n - δ = (a - δ) + n from by omega,
+  · rw [ite_eq_left h, Nat.mod_eq_of_lt (by omega)]; simp only [Nat.min_def]; split_ifs <;> omega
+  · rw [ite_eq_right h, show a + n - δ = (a - δ) + n from by omega,
         Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
     simp only [Nat.min_def]; split_ifs <;> omega
 
@@ -341,8 +341,8 @@ theorem zd_add (n a δ : ℕ) (ha : a < n) (hδ : δ < n) :
     min ((a + δ) % n) (n - (a + δ) % n) =
     if a + δ < n then min (a + δ) (n - a - δ) else min (a + δ - n) (2 * n - a - δ) := by
   by_cases h : a + δ < n
-  · rw [if_pos h, Nat.mod_eq_of_lt h]; simp only [Nat.min_def]; split_ifs <;> omega
-  · rw [if_neg h, Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+  · rw [ite_eq_left h, Nat.mod_eq_of_lt h]; simp only [Nat.min_def]; split_ifs <;> omega
+  · rw [ite_eq_right h, Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
     simp only [Nat.min_def]; split_ifs <;> omega
 
 /-- `zmodDist n (shearS2 n α₁ α₂).2` without outer `%`. -/

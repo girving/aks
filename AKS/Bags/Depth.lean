@@ -44,7 +44,7 @@ def stageDepth (p : Params) : ℕ :=
     Since `ν^c · 2A < 1` (by `stagesFactor_spec`), we get `(2 · ν^c · A)^k < 1`,
     so `capacity(ck, k-2) < 1/A^2`, and `γ · capacity < γ/A^2 ≤ 1/2 < 1`. -/
 theorem numStages_le (p : Params) (k : ℕ) : numStages p k ≤ p.stagesFactor * k := by
-  by_contra h; push_neg at h
+  by_contra h; push Not at h
   have h1 := numStages_pre p k (p.stagesFactor * k) h
   -- But γ * capacity(c*k, k-2) < 1, contradiction
   have h2 : p.γ * capacity p k (p.stagesFactor * k) (k - 2) < 1 := by
@@ -103,8 +103,8 @@ theorem effectiveGamma_ge_gamma (γ cap : ℚ) (hγ : 0 < γ)
     γ ≤ effectiveGamma γ cap C := by
   unfold effectiveGamma
   by_cases hC : C = 0
-  · rw [if_pos hC]
-  · rw [if_neg hC, le_div_iff₀ (Nat.cast_pos.mpr (by omega : 0 < C))]
+  · rw [ite_eq_left hC]
+  · rw [ite_eq_right hC, le_div_iff₀ (Nat.cast_pos.mpr (by omega : 0 < C))]
     exact mul_le_mul_of_nonneg_left hle hγ.le
 
 /-- Wire count ≤ capacity: `2 * (card / 2) ≤ bagCard ≤ capacity`. -/
@@ -264,7 +264,7 @@ decreasing_by all_goals show k - (c.l + 1) < k - c.l; omega
 theorem subregs_card_split {k : ℕ} (pl : Placement k) (b : Bag k) (h : b.l < k) :
     (subregs pl b).card = (pl.regs b).card + (subregs pl (b.left h)).card +
       (subregs pl (b.right h)).card := by
-  conv_lhs => rw [subregs, dif_pos h]
+  conv_lhs => rw [subregs, dite_eq_left h]
   rw [Finset.card_union_of_disjoint, Finset.card_union_of_disjoint]
   · exact regs_disjoint_subregs pl b (b.left h) (by show b.l < b.l + 1; omega)
   · rw [Finset.disjoint_union_left]
@@ -286,8 +286,8 @@ theorem subregs_card_uniform (p : Params) (k t : ℕ) (b₁ b₂ : Bag k) (hl : 
       exact subregs_card_uniform p k t (b₁.left hk) (b₂.left hk₂) (by simp [Bag.left, hl])
     · exact subregs_card_uniform p k t (b₁.right hk) (b₂.right hk₂) (by simp [Bag.right, hl])
   · have hk₂ : ¬(b₂.l < k) := by omega
-    conv_lhs => rw [subregs, dif_neg hk]
-    conv_rhs => rw [subregs, dif_neg hk₂]
+    conv_lhs => rw [subregs, dite_eq_right hk]
+    conv_rhs => rw [subregs, dite_eq_right hk₂]
     rw [bagCard_eq_card p k t b₁, bagCard_eq_card p k t b₂, hl]
 termination_by k - b₁.l
 decreasing_by all_goals simp_all [Bag.left, Bag.right]; omega
@@ -449,10 +449,11 @@ theorem seiferasNetwork_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) :
 
 /-! **Concrete Depth Bound** -/
 
-/-- Concrete bound on `seiferasParams.depth` -/
-theorem seiferasParams_depth_le : seiferasParams.depth ≤ 141 * 10 ^ 62 := by decide +kernel
+/-- The exact value of `seiferasParams.depth`: `7` stages per level of `15` halver layers of depth
+    `686`, plus `9`. -/
+theorem seiferasParams_depth_eq : seiferasParams.depth = 72039 := by decide +kernel
 
-/-- Our concrete bound is sharp -/
-theorem le_seiferasParams_depth : 140 * 10 ^ 62 ≤ seiferasParams.depth := by decide +kernel
+/-- Concrete bound on `seiferasParams.depth` -/
+theorem seiferasParams_depth_le : seiferasParams.depth ≤ 72039 := seiferasParams_depth_eq.le
 
 end

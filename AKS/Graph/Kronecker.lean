@@ -348,7 +348,7 @@ private theorem kronecker_marginal {n₁ n₂ d₁ d₂ : ℕ}
     fun _ ↦ rfl
   simp_rw [hsplit, Finset.sum_sub_distrib, hW, hP]
   show _ = ↑n₂ * ((G₁.walkCLM - meanCLM n₁) (sliceMean f)).ofLp v₁
-  rw [ContinuousLinearMap.sub_apply,
+  rw [_root_.sub_apply,
       show (G₁.walkCLM (sliceMean f) - (meanCLM n₁) (sliceMean f)).ofLp v₁ =
         (G₁.walkCLM (sliceMean f)).ofLp v₁ - ((meanCLM n₁) (sliceMean f)).ofLp v₁ from rfl]
   ring
@@ -364,7 +364,7 @@ private theorem spectralGap_apply_tight {n d : ℕ} (G : RegularGraph n d) (hd :
     ContinuousLinearMap.ext_iff.mp (meanCLM_idempotent n) g
   have hWP : (G.walkCLM - meanCLM n) g = (G.walkCLM - meanCLM n) (g - meanCLM n g) := by
     have h1 : G.walkCLM (meanCLM n g) = meanCLM n g := walkCLM_comp_meanCLM G hd g
-    simp only [ContinuousLinearMap.sub_apply, map_sub, h1, hP2, sub_self, sub_zero]
+    simp only [_root_.sub_apply, map_sub, h1, hP2, sub_self, sub_zero]
   rw [hWP]
   have hspec := (G.walkCLM - meanCLM n).le_opNorm (g - meanCLM n g)
   have hPyth : ‖g - meanCLM n g‖ ^ 2 = ‖g‖ ^ 2 - ‖meanCLM n g‖ ^ 2 := by

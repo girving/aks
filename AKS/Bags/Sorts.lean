@@ -367,7 +367,7 @@ theorem subregs_cover {k : ℕ} (pl : Placement k) (l : ℕ)
   -- The bag must be at level ≥ l (ancestor bags are empty)
   have hcl : l ≤ c.l := by
     by_contra h
-    push_neg at h
+    push Not at h
     rw [hempty c h] at hc; simp at hc
   -- The ancestor of c at level l
   refine ⟨c.ancestor (c.l - l), ?_, ?_⟩
@@ -459,7 +459,7 @@ theorem ancestor_bags_empty (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
   by_cases hpar : (t + b.l) % 2 ≠ 0
   · exact bagCard_odd_eq_zero p k (by omega) t b.l hpar
   · -- Case 2: same parity → capacity < 1 → bagCard ≤ capacity < 1 → bagCard = 0
-    push_neg at hpar
+    push Not at hpar
     -- Distance from k-2 to l is ≥ 2 unconditionally (l < k-3)
     have hlt_cl : b.l < (k - 2) :=
       lt_of_lt_of_le hbl (by omega)
@@ -510,7 +510,7 @@ private theorem foldl_comparators_preserves_interval {n : ℕ}
       · simp only [Comparator.apply]
         have hne_i : s ≠ c.i := fun h => hi_out (h ▸ hs)
         have hne_j : s ≠ c.j := fun h => hj_out (h ▸ hs)
-        rw [if_neg hne_i, if_neg hne_j]
+        rw [ite_eq_right hne_i, ite_eq_right hne_j]
         exact hv s hs
     · exact fun c' hc' ↦ hcs c' (List.mem_cons_of_mem _ hc')
 
@@ -750,7 +750,7 @@ theorem finishAt_sorts_perm (p : Params) (k : ℕ)
     -- bi.x < bj.x (from i ≤ j + ordering, by contradiction)
     have hbi_lt_bj : bi.x < bj.x := by
       by_contra h
-      push_neg at h
+      push Not at h
       -- bi.x ≥ bj.x and bi ≠ bj at same level → bi.x > bj.x
       have hgt : bi.x > bj.x := by
         rcases Nat.lt_or_eq_of_le h with h | h

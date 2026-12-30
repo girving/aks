@@ -135,6 +135,8 @@ Reusable encode/decode lemmas for `Fin n × Fin d` ↔ `Fin (n * d)` product ind
 ### `AKS/Graph/` — Core Regular Graph Theory, Squaring, Complete Graph
 `RegularGraph`, `spectralGap`, graph squaring, complete graph. See [`docs/halver-expander.md`](docs/halver-expander.md).
 
+`Eigenvalue.lean`: `spectralGap_le_of_eigenvalue`, a bound on the eigenvalues with nonconstant eigenfunctions bounds `spectralGap`. `LPS.lean`: `LPS.graph hp hp4 hpq : RegularGraph (q + 1) (p + 1)`, computable, for primes `p ≠ q` that are `1` mod `4`, with `LPS.spectralGap_graph_le : spectralGap _ ≤ 2 * √p / (p + 1)` (uses `AKS/Deps/LPS.lean`).
+
 ### `AKS/MGG/` — Margulis-Gabber-Galil Expander
 Direct 8-regular expander on `(Z/nZ)²` for any `n`. `mgg n : RegularGraph (n * n) 8` with fully proved involution. Spectral gap bound `≤ 5√2/8` (sorry'd). Alternative to the zig-zag product construction — simpler, better constants, no base expander certificate needed. See [`docs/mgg.md`](docs/mgg.md).
 
@@ -149,6 +151,13 @@ Zig-zag product, walk operators (B, Σ, Q), algebraic identities, spectral bound
 
 ### `AKS/ZigZag/RVWInequality.lean`, `RVWBound.lean` — RVW Inequality and Operator Bound
 Fully proved. See [`docs/rvw-inequality.md`](docs/rvw-inequality.md).
+
+### `AKS/Deps/` — Interfaces to Heavy Dependencies
+One file per heavy input, and the only files that may import one (`scripts/sorry-gate` enforces this). Each imports the heavy package **privately** (plain `import`) and exports a minimal, fully explicit interface: computable `def`s and theorems about them in Mathlib's terms, never `∃` or `Classical.choose`. Files that use the interface then never load the heavy proof.
+1. **`LPS.lean`** — `LPS.shell`, `LPS.matrix`, `LPS.card_shell`, `LPS.eigenvalue_le`: Lubotzky–Phillips–Sarnak (1988), Theorem 4.4, the `2√p` bound for the `(p+1)`-regular graph on the projective line over `ZMod q`
+2. **`GRH.lean`** — `GRH.LFunction_ne_zero`: the Generalized Riemann Hypothesis for Dirichlet characters
+
+`AKS.lean` does not import these yet: nothing uses them, and plain `lake build` would compile all of LPS. Build them with stamp.
 
 ### `AKS/Cert/` — Certificate Bridge Infrastructure
 Walk bound theory, bridge proofs, and imperative checker equivalences. See [`docs/certificate-bridge.md`](docs/certificate-bridge.md).
@@ -240,13 +249,13 @@ Misc/Fin.lean → Graph/Regular.lean → Graph/Square.lean ─────→ Zi
   #guard_msgs in #print axioms MyNamespace.myTheorem
   ```
   See `Random/Random*.lean` for examples. Use this whenever a file graduates to sorry-free status.
-  **Note:** `#print axioms` is forbidden inside `module` files — place checks in non-module files (`AKS/Seiferas.lean`, `Random/Axioms.lean`).
+  **Note:** `#print axioms` is forbidden inside `module` files — place checks in non-module files (`AKS/Axioms.lean` and the other `Axioms.lean` files).
 
 ### Module system
 
 All files use Lean's `module` system. See [`docs/modules.md`](docs/modules.md) for full documentation. Key rules:
 
-- **`module`** is the first line of every `.lean` file (except `AKS.lean`, `AKS/Seiferas.lean`, `lakefile.lean`).
+- **`module`** is the first line of every `.lean` file (except `AKS.lean`, `Challenge.lean`, the `Axioms.lean` files, `lakefile.lean`).
 - **`public import`** for all imports (plain `import` is private in module files).
 - **`@[expose] public section ... end`** wraps all declarations in standard files.
 - **`cachedString "path"`** for large certificate data (keeps `.ir` files small). `ascii_file%` for small data.

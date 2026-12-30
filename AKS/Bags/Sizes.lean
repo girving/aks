@@ -63,12 +63,12 @@ private theorem card_filter_interval (s a b : ℕ) (hab : a ≤ b) (hbs : b ≤ 
     · congr 1; ext ⟨j, hj⟩; constructor
       · intro hmem
         simp only [mem_filter, mem_univ, true_and] at hmem
-        simp only [mem_map, mem_univ, true_and, Function.Embedding.coeFn_mk]
-        exact ⟨⟨j - a, by omega⟩, by ext; simp; omega⟩
+        simp only [mem_map, mem_univ, true_and]
+        exact ⟨⟨j - a, by omega⟩, by ext; show a + (j - a) = j; omega⟩
       · intro hmem
-        simp only [mem_map, mem_univ, true_and, Function.Embedding.coeFn_mk] at hmem
+        simp only [mem_map, mem_univ, true_and] at hmem
         obtain ⟨⟨i, hi⟩, heq⟩ := hmem
-        simp only [Fin.mk.injEq] at heq
+        have heq : a + i = j := congrArg Fin.val heq
         simp only [mem_filter, mem_univ, true_and]
         exact ⟨by omega, by omega⟩
     · rw [card_map, card_univ, Fintype.card_fin]
@@ -168,7 +168,7 @@ theorem bagCard_eq_card (p : Params) (k : ℕ) :
       subst this; simp [start, bagCard]
     | succ l =>
       simp only [bagCard, start]
-      rw [if_neg (by omega : ¬(l + 1 = 0 ∧ x = 0))]
+      rw [ite_eq_right (by omega : ¬(l + 1 = 0 ∧ x = 0))]
       exact Finset.card_empty
   | succ t ih =>
     intro b
@@ -208,13 +208,13 @@ theorem bagCard_eq_card (p : Params) (k : ℕ) :
     simp only [stageRegs, bagCard, rebagCard]
     by_cases hk : b.l < k
     · -- Children exist
-      rw [dif_pos hk]
+      rw [dite_eq_left hk]
       have d_lr : Disjoint (splitOf (b.left hk)).toParent (splitOf (b.right hk)).toParent :=
         Disjoint.mono (sub_p _) (sub_p _)
           (pl.disjoint _ _ (by simp [Bag.ext_iff, Bag.left, Bag.right]))
       by_cases h0 : b.l = 0
       · -- Root with children
-        rw [if_pos h0, if_pos (show b.l + 1 ≤ k from by omega), if_pos h0]
+        rw [ite_eq_left h0, ite_eq_left (show b.l + 1 ≤ k from by omega), ite_eq_left h0]
         have d_cp : Disjoint ((splitOf (b.left hk)).toParent ∪ (splitOf (b.right hk)).toParent)
                              ((splitOf b).toParent) :=
           disjoint_union_left.mpr
@@ -227,10 +227,10 @@ theorem bagCard_eq_card (p : Params) (k : ℕ) :
             ihL hk, ihR hk, ihS]
         simp only [hLl, hRl, h0]; omega
       · -- Interior (children + parent)
-        rw [if_neg h0, if_pos (show b.l + 1 ≤ k from by omega), if_neg h0]
+        rw [ite_eq_right h0, ite_eq_left (show b.l + 1 ≤ k from by omega), ite_eq_right h0]
         by_cases he : b.x % 2 = 0
         · -- Even: toLeft from parent
-          rw [if_pos he]
+          rw [ite_eq_left he]
           have d_cp : Disjoint ((splitOf (b.left hk)).toParent ∪ (splitOf (b.right hk)).toParent)
                                ((splitOf b.parent).toLeft) :=
             disjoint_union_left.mpr
@@ -243,7 +243,7 @@ theorem bagCard_eq_card (p : Params) (k : ℕ) :
               ihL hk, ihR hk, ihP h0]
           simp only [hLl, hRl, hPl]; omega
         · -- Odd: toRight from parent
-          rw [if_neg he]
+          rw [ite_eq_right he]
           have d_cp : Disjoint ((splitOf (b.left hk)).toParent ∪ (splitOf (b.right hk)).toParent)
                                ((splitOf b.parent).toRight) :=
             disjoint_union_left.mpr
@@ -256,16 +256,16 @@ theorem bagCard_eq_card (p : Params) (k : ℕ) :
               ihL hk, ihR hk, ihP h0]
           simp only [hLl, hRl, hPl]; omega
     · -- No children (leaf or k=0 root)
-      rw [dif_neg hk, if_neg (show ¬(b.l + 1 ≤ k) from by omega)]
+      rw [dite_eq_right hk, ite_eq_right (show ¬(b.l + 1 ≤ k) from by omega)]
       by_cases h0 : b.l = 0
       · -- k=0 root
-        rw [if_pos h0, if_pos h0]
+        rw [ite_eq_left h0, ite_eq_left h0]
         simp only [empty_union]; rw [split_toParent_card, ihS, h0]; omega
       · -- Leaf
-        rw [if_neg h0, if_neg h0]
+        rw [ite_eq_right h0, ite_eq_right h0]
         by_cases he : b.x % 2 = 0
-        · rw [if_pos he]; simp only [empty_union]; rw [split_toLeft_card, ihP h0, hPl]; omega
-        · rw [if_neg he]; simp only [empty_union]; rw [split_toRight_card, ihP h0, hPl]; omega
+        · rw [ite_eq_left he]; simp only [empty_union]; rw [split_toLeft_card, ihP h0, hPl]; omega
+        · rw [ite_eq_right he]; simp only [empty_union]; rw [split_toRight_card, ihP h0, hPl]; omega
 
 /-! **Size Properties** -/
 
@@ -309,9 +309,9 @@ theorem bagCard_odd_eq_zero (p : Params) (k : ℕ) (hk : 1 ≤ k) :
         else splitChildCard (bagCard p k t (l - 1))
           (fringe p k t (l - 1) (bagCard p k t (l - 1)))) = 0 := by
       by_cases h0 : l = 0
-      · rw [if_pos h0]; simp only [fringe, ite_true, splitParentCard_zero]
+      · rw [ite_eq_left h0]; simp only [fringe, ite_true, splitParentCard_zero]
         exact Nat.dvd_iff_mod_eq_zero.mp (bagCard_root_even p k hk t)
-      · rw [if_neg h0, ih (l - 1) (by omega), splitChildCard_zero_left]
+      · rw [ite_eq_right h0, ih (l - 1) (by omega), splitChildCard_zero_left]
     rw [hfc, hfp]
 
 /-- Bag sizes above level `k` are always 0. -/
@@ -325,7 +325,7 @@ theorem bagCard_above_k (p : Params) (k t l : ℕ) (hl : k < l) :
     simp only [bagCard, rebagCard]
     have hfc : ¬(l + 1 ≤ k) := by omega
     have hl0 : ¬(l = 0) := by omega
-    rw [if_neg hfc, if_neg hl0]
+    rw [ite_eq_right hfc, ite_eq_right hl0]
     simp only [splitChildCard]
     by_cases hmk : k < l - 1
     · rw [ih (l - 1) hmk]; simp
@@ -352,7 +352,7 @@ theorem bagCard_above_k (p : Params) (k t l : ℕ) (hl : k < l) :
 private theorem fringe_leaf_ge (p : Params) (k t s : ℕ) (hk : 1 ≤ k) :
     fringe p k t k s ≥ s / 2 := by
   simp only [fringe]
-  rw [if_neg (by omega), if_pos (by omega)]
+  rw [ite_eq_right (by omega), ite_eq_left (by omega)]
 
 /-- Conservation: `rebagCard` preserves the weighted sum. -/
 private theorem rebagCard_total_eq (k : ℕ) (sz f : ℕ → ℕ) (hleaf : f k ≥ sz k / 2) :
@@ -375,7 +375,7 @@ private theorem rebagCard_total_eq (k : ℕ) (sz f : ℕ → ℕ) (hleaf : f k �
     rw [sum_range_succ]
     simp only [show ¬(k + 1 ≤ k) from by omega, ite_false, Nat.mul_zero, add_zero]
     exact sum_congr rfl (fun l hl ↦ by
-      rw [if_pos (by simp only [mem_range] at hl; omega)]; ring)]
+      rw [ite_eq_left (by simp only [mem_range] at hl; omega)]; ring)]
   -- Parent sum: peel off 0 term, simplify ifs
   rw [show ∑ l ∈ range (k + 1), 2 ^ l * (if l = 0 then sP 0 else sC (l - 1)) =
     sP 0 + ∑ l ∈ range k, 2 ^ (l + 1) * sC l from by
@@ -471,7 +471,7 @@ theorem bagCard_le_bagSize (p : Params) (k t l : ℕ) :
     bagCard p k t l ≤ bagSize k l := by
   by_cases hl : k < l
   · rw [bagCard_above_k p k t l hl]; exact Nat.zero_le _
-  · push_neg at hl
+  · push Not at hl
     -- From bagCard_total: 2^l * bagCard p k t l ≤ 2^k
     have htotal := bagCard_total p k t
     have hterm : 2 ^ l * bagCard p k t l ≤
@@ -596,7 +596,7 @@ theorem bagCard_le_capacity (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
   | succ t ih =>
     -- Derive IH: cap(t, k-2) ≥ A (from cap(t+1, k-2) ≥ A and ν < 1)
     have hfl_t : p.A ≤ capacity p k t ((k - 2)) := by
-      by_contra h; push_neg at h
+      by_contra h; push Not at h
       have h1 := capacity_stage_succ p k t ((k - 2))
       have h2 : p.ν * capacity p k t ((k - 2)) < p.ν * p.A :=
         mul_lt_mul_of_pos_left h p.hν_pos
@@ -616,7 +616,7 @@ theorem bagCard_le_capacity (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
     by_cases hpar : (t + 1 + l) % 2 ≠ 0
     · rw [show bagCard p k (t + 1) l = 0 from bagCard_odd_eq_zero p k (by omega) _ _ hpar]
       simp; exact mul_nonneg p.hν_pos.le (capacity_nonneg p k t l)
-    · push_neg at hpar
+    · push Not at hpar
       -- Level l wrong parity at t
       have hl_empty : bagCard p k t l = 0 :=
         bagCard_odd_eq_zero p k (by omega) t l (by omega)
@@ -624,7 +624,7 @@ theorem bagCard_le_capacity (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
       by_cases hlk : k < l
       · rw [bagCard_above_k p k (t + 1) l hlk]
         simp; exact mul_nonneg p.hν_pos.le (capacity_nonneg p k t l)
-      · push_neg at hlk
+      · push Not at hlk
         show (rebagCard k sz f l : ℚ) ≤ p.ν * cap l
         -- l = k: rebagCard = 0 (leaf parent gives splitChildCard = 0)
         by_cases hlk' : l = k
@@ -737,10 +737,10 @@ theorem bagCard_le_capacity (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
               conservation. No +1 rounding, so bound is 4γA·cap ≤ ν·cap.
               Small cap implies l ≤ k-3 (interior), because hfl gives
               cap(k-2) ≥ A, so cap(l) < A forces l < k-2. -/
-            push_neg at hcap_A
+            push Not at hcap_A
             -- Small cap implies l < k-2, so l+3 ≤ k
             have hsmall_l : l + 3 ≤ k := by
-              by_contra hle; push_neg at hle
+              by_contra hle; push Not at hle
               -- l ≥ k-2, so cap(l) ≥ cap(k-2) ≥ A
               have hfl_le : (k - 2) ≤ l := by omega
               have : cap ((k - 2)) ≤ cap l := by
@@ -752,7 +752,7 @@ theorem bagCard_le_capacity (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
               intro l' hl'
               by_cases hpar' : (t + l') % 2 ≠ 0
               · exact bagCard_odd_eq_zero p k (by omega) t l' hpar'
-              · push_neg at hpar'
+              · push Not at hpar'
                 -- l' has right parity at t, l' < l+1. Since l has wrong parity at t
                 -- and l' has right: l' ≠ l, so l' ≤ l-1, so l' < l.
                 have hl'_lt : l' < l := by omega

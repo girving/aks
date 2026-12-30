@@ -44,7 +44,7 @@ end
 - **55 of 58 `.lean` files** use `module` (95%)
 - **3 non-module files:**
   - `AKS.lean` — root import aggregator (plain `import` for all modules)
-  - `AKS/Seiferas.lean` — hosts `#guard_msgs in #print axioms` (forbidden in module files)
+  - `AKS/Axioms.lean` — hosts `#guard_msgs in #print axioms` (forbidden in module files)
   - `lakefile.lean` — Lake configuration, not a library module
 
 The migration was done by `scripts/migrate-to-module.py` for bulk files, with manual per-def annotations for data files.
@@ -127,7 +127,7 @@ Some tactics that relied on definitional unfolding of imported definitions may f
 
 `#print axioms` is forbidden inside module files. Move axiom checks to non-module files:
 
-- `AKS/Seiferas.lean` (non-module) checks AKS proof axioms
+- `AKS/Axioms.lean` (non-module) checks AKS proof axioms
 - `Random/Concrete/Axioms.lean` (non-module) checks Random data modules
 
 ```lean

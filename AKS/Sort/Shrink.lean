@@ -67,21 +67,21 @@ private lemma restrictWires_depth_foldl {n m : ℕ} (hm : m ≤ n)
           by_cases hkj_val : k.val = c.j.val
           · have hkj_m : k = ⟨c.j.val, hj⟩ := Fin.ext hkj_val
             have hkj_n : (⟨k.val, by omega⟩ : Fin n) = c.j := Fin.ext hkj_val
-            rw [if_pos hkj_m, if_pos hkj_n]
+            rw [ite_eq_left hkj_m, ite_eq_left hkj_n]
             exact Nat.add_le_add_right (Nat.max_le.mpr
               ⟨le_trans h_ci (le_max_left _ _), le_trans h_cj (le_max_right _ _)⟩) 1
           · have hkj_m : k ≠ ⟨c.j.val, hj⟩ := fun h => hkj_val (congr_arg Fin.val h)
             have hkj_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.j := fun h => hkj_val (congr_arg Fin.val h)
-            rw [if_neg hkj_m, if_neg hkj_n]
+            rw [ite_eq_right hkj_m, ite_eq_right hkj_n]
             by_cases hki_val : k.val = c.i.val
             · have hki_m : k = ⟨c.i.val, hi⟩ := Fin.ext hki_val
               have hki_n : (⟨k.val, by omega⟩ : Fin n) = c.i := Fin.ext hki_val
-              rw [if_pos hki_m, if_pos hki_n]
+              rw [ite_eq_left hki_m, ite_eq_left hki_n]
               exact Nat.add_le_add_right (Nat.max_le.mpr
                 ⟨le_trans h_ci (le_max_left _ _), le_trans h_cj (le_max_right _ _)⟩) 1
             · have hki_m : k ≠ ⟨c.i.val, hi⟩ := fun h => hki_val (congr_arg Fin.val h)
               have hki_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.i := fun h => hki_val (congr_arg Fin.val h)
-              rw [if_neg hki_m, if_neg hki_n]
+              rw [ite_eq_right hki_m, ite_eq_right hki_n]
               exact hk
         · -- Running max invariant
           dsimp only []
@@ -101,14 +101,14 @@ private lemma restrictWires_depth_foldl {n m : ℕ} (hm : m ≤ n)
           -- k : Fin m has k.val < m, but c.j.val ≥ m, so ⟨k.val, _⟩ ≠ c.j
           have hkj_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.j := by
             intro heq; have := congr_arg Fin.val heq; simp at this; omega
-          rw [if_neg hkj_n]
+          rw [ite_eq_right hkj_n]
           by_cases hki_val : k.val = c.i.val
           · have hki_n : (⟨k.val, by omega⟩ : Fin n) = c.i := Fin.ext hki_val
-            rw [if_pos hki_n]
+            rw [ite_eq_left hki_n]
             rw [hki_n] at hk
             exact le_trans hk (le_trans (le_max_left _ _) (Nat.le_succ _))
           · have hki_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.i := fun h => hki_val (congr_arg Fin.val h)
-            rw [if_neg hki_n]; exact hk
+            rw [ite_eq_right hki_n]; exact hk
         · exact le_trans hdm (le_max_left _ _)
     · -- c.i ≥ m: both endpoints ≥ m (since c.j > c.i), comparator filtered out
       simp only [hi, dite_false]
@@ -123,7 +123,7 @@ private lemma restrictWires_depth_foldl {n m : ℕ} (hm : m ≤ n)
         have hkj_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.j := by
           intro heq; have := congr_arg Fin.val heq; simp at this
           have := c.h; exact absurd (show c.i.val < c.j.val from this) (by omega)
-        rw [if_neg hkj_n, if_neg hki_n]; exact hk
+        rw [ite_eq_right hkj_n, ite_eq_right hki_n]; exact hk
       · omega
 
 theorem restrictWires_depth_le {n : ℕ} (net : ComparatorNetwork n)
@@ -170,19 +170,19 @@ private lemma restrictWires_exec_foldl_general {n m : ℕ} {α : Type*} [LinearO
           by_cases hki_val : k.val = c.i.val
           · have hki_n : (⟨k.val, by omega⟩ : Fin n) = c.i := Fin.ext hki_val
             have hki_m : k = ⟨c.i.val, hi⟩ := Fin.ext hki_val
-            rw [if_pos hki_n, if_pos hki_m]
+            rw [ite_eq_left hki_n, ite_eq_left hki_m]
             congr 1 <;> [exact hinv_lo ⟨c.i.val, hi⟩; exact hinv_lo ⟨c.j.val, hj⟩]
           · have hki_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.i := fun h => hki_val (congr_arg Fin.val h)
             have hki_m : k ≠ ⟨c.i.val, hi⟩ := fun h => hki_val (congr_arg Fin.val h)
-            rw [if_neg hki_n, if_neg hki_m]
+            rw [ite_eq_right hki_n, ite_eq_right hki_m]
             by_cases hkj_val : k.val = c.j.val
             · have hkj_n : (⟨k.val, by omega⟩ : Fin n) = c.j := Fin.ext hkj_val
               have hkj_m : k = ⟨c.j.val, hj⟩ := Fin.ext hkj_val
-              rw [if_pos hkj_n, if_pos hkj_m]
+              rw [ite_eq_left hkj_n, ite_eq_left hkj_m]
               congr 1 <;> [exact hinv_lo ⟨c.i.val, hi⟩; exact hinv_lo ⟨c.j.val, hj⟩]
             · have hkj_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.j := fun h => hkj_val (congr_arg Fin.val h)
               have hkj_m : k ≠ ⟨c.j.val, hj⟩ := fun h => hkj_val (congr_arg Fin.val h)
-              rw [if_neg hkj_n, if_neg hkj_m]
+              rw [ite_eq_right hkj_n, ite_eq_right hkj_m]
               exact hinv_lo k
         · -- hi invariant: positions ≥ m still dominate positions < m
           intro i him j hjm
@@ -190,17 +190,17 @@ private lemma restrictWires_exec_foldl_general {n m : ℕ} {α : Type*} [LinearO
           -- i ≥ m but c.i, c.j < m, so i is untouched
           have hne_i : i ≠ c.i := by intro heq; subst heq; omega
           have hne_j_i : i ≠ c.j := by intro heq; subst heq; omega
-          rw [if_neg hne_i, if_neg hne_j_i]
+          rw [ite_eq_right hne_i, ite_eq_right hne_j_i]
           -- j < m and c.i, c.j < m — j could be c.i or c.j
           by_cases hji : j = c.i
-          · rw [if_pos hji]
+          · rw [ite_eq_left hji]
             -- min(w_n(c.i), w_n(c.j)) ≤ w_n(i) since both ≤ w_n(i)
             exact le_trans (min_le_left _ _) (hinv_hi i him c.i (by omega))
-          · rw [if_neg hji]
+          · rw [ite_eq_right hji]
             by_cases hjj : j = c.j
-            · rw [if_pos hjj]
+            · rw [ite_eq_left hjj]
               exact max_le (hinv_hi i him c.i (by omega)) (hinv_hi i him c.j (by omega))
-            · rw [if_neg hjj]; exact hinv_hi i him j hjm
+            · rw [ite_eq_right hjj]; exact hinv_hi i him j hjm
       · -- c.i < m, c.j ≥ m: cross-boundary comparator, filtered out
         simp only [hi, hj, dite_true, dite_false]
         apply ih
@@ -209,14 +209,14 @@ private lemma restrictWires_exec_foldl_general {n m : ℕ} {α : Type*} [LinearO
           simp only [Comparator.apply]
           by_cases hki_val : k.val = c.i.val
           · have hki_n : (⟨k.val, by omega⟩ : Fin n) = c.i := Fin.ext hki_val
-            rw [if_pos hki_n]
+            rw [ite_eq_left hki_n]
             have hpad := hinv_hi c.j (by omega) c.i (by omega)
             rw [min_eq_left hpad, ← hki_n]; exact hinv_lo k
           · have hki_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.i := fun h => hki_val (congr_arg Fin.val h)
-            rw [if_neg hki_n]
+            rw [ite_eq_right hki_n]
             have hkj_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.j := by
               intro heq; have := congr_arg Fin.val heq; simp at this; omega
-            rw [if_neg hkj_n]
+            rw [ite_eq_right hkj_n]
             exact hinv_lo k
         · -- hi invariant: max(real, pad) = pad, pad stays large
           intro i him j hjm
@@ -224,30 +224,30 @@ private lemma restrictWires_exec_foldl_general {n m : ℕ} {α : Type*} [LinearO
           by_cases hki : i = c.i
           · -- c.i < m but i ≥ m — contradiction
             subst hki; omega
-          · rw [if_neg hki]
+          · rw [ite_eq_right hki]
             by_cases hkj : i = c.j
             · -- i = c.j (pad wire): max(w_n(c.i), w_n(c.j)) ≥ c.apply(w_n)(j)
-              rw [if_pos hkj]
+              rw [ite_eq_left hkj]
               -- j < m, c.i < m: j could be c.i
               by_cases hji : j = c.i
-              · rw [if_pos hji]
+              · rw [ite_eq_left hji]
                 -- min(w_n(c.i), w_n(c.j)) ≤ max(w_n(c.i), w_n(c.j))
                 exact le_trans (min_le_left _ _) (le_max_left _ _)
-              · rw [if_neg hji]
+              · rw [ite_eq_right hji]
                 -- j ≠ c.j since j < m ≤ c.j
                 have hjj : j ≠ c.j := by intro heq; subst heq; omega
-                rw [if_neg hjj]
+                rw [ite_eq_right hjj]
                 -- w_n(j) ≤ w_n(c.j) ≤ max(w_n(c.i), w_n(c.j))
                 exact le_trans (hinv_hi c.j (by omega) j hjm) (le_max_right _ _)
-            · rw [if_neg hkj]
+            · rw [ite_eq_right hkj]
               -- i is untouched pad wire, j < m, c.i < m
               by_cases hji : j = c.i
-              · rw [if_pos hji]
+              · rw [ite_eq_left hji]
                 -- min(w_n(c.i), w_n(c.j)) ≤ w_n(c.i) ≤ w_n(i)
                 exact le_trans (min_le_left _ _) (hinv_hi i him c.i (by omega))
-              · rw [if_neg hji]
+              · rw [ite_eq_right hji]
                 have hjj : j ≠ c.j := by intro heq; subst heq; omega
-                rw [if_neg hjj]
+                rw [ite_eq_right hjj]
                 exact hinv_hi i him j hjm
     · -- c.i ≥ m: both endpoints ≥ m, comparator filtered, complete no-op for [0,m)
       simp only [hi, dite_false]
@@ -256,11 +256,11 @@ private lemma restrictWires_exec_foldl_general {n m : ℕ} {α : Type*} [LinearO
         simp only [Comparator.apply]
         have hki_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.i := by
           intro heq; have := congr_arg Fin.val heq; simp at this; omega
-        rw [if_neg hki_n]
+        rw [ite_eq_right hki_n]
         have hkj_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.j := by
           intro heq; have := congr_arg Fin.val heq; simp at this
           have := c.h; exact absurd (show c.i.val < c.j.val from this) (by omega)
-        rw [if_neg hkj_n]; exact hinv_lo k
+        rw [ite_eq_right hkj_n]; exact hinv_lo k
       · -- Both pad wires: after min/max, values are still ≥ all real values
         intro i him j hjm
         simp only [Comparator.apply]
@@ -268,18 +268,18 @@ private lemma restrictWires_exec_foldl_general {n m : ℕ} {α : Type*} [LinearO
         have hne_i_j : j ≠ c.i := by intro heq; subst heq; omega
         have hne_j_j : j ≠ c.j := by
           intro heq; subst heq; have := c.h; omega
-        rw [if_neg hne_i_j, if_neg hne_j_j]
+        rw [ite_eq_right hne_i_j, ite_eq_right hne_j_j]
         by_cases hki : i = c.i
-        · rw [if_pos hki]
+        · rw [ite_eq_left hki]
           -- min(w_n(c.i), w_n(c.j)) ≥ w_n(j) since both c.i, c.j ≥ m
           exact le_min (hinv_hi c.i (by omega) j hjm) (hinv_hi c.j (by
             have := c.h; omega) j hjm)
-        · rw [if_neg hki]
+        · rw [ite_eq_right hki]
           by_cases hkj : i = c.j
-          · rw [if_pos hkj]
+          · rw [ite_eq_left hkj]
             -- max(w_n(c.i), w_n(c.j)) ≥ w_n(j) since c.i ≥ m > j
             exact le_trans (hinv_hi c.i (by omega) j hjm) (le_max_left _ _)
-          · rw [if_neg hkj]; exact hinv_hi i him j hjm
+          · rw [ite_eq_right hkj]; exact hinv_hi i him j hjm
 
 
 /-! **Sorting preservation** -/
@@ -313,27 +313,27 @@ private lemma restrictWires_exec_foldl {n m : ℕ} (hm : m ≤ n)
           · -- k maps to c.i
             have hki_n : (⟨k.val, by omega⟩ : Fin n) = c.i := Fin.ext hki_val
             have hki_m : k = ⟨c.i.val, hi⟩ := Fin.ext hki_val
-            rw [if_pos hki_n, if_pos hki_m]
+            rw [ite_eq_left hki_n, ite_eq_left hki_m]
             congr 1 <;> [exact hinv_lo ⟨c.i.val, hi⟩; exact hinv_lo ⟨c.j.val, hj⟩]
           · have hki_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.i := fun h => hki_val (congr_arg Fin.val h)
             have hki_m : k ≠ ⟨c.i.val, hi⟩ := fun h => hki_val (congr_arg Fin.val h)
-            rw [if_neg hki_n, if_neg hki_m]
+            rw [ite_eq_right hki_n, ite_eq_right hki_m]
             by_cases hkj_val : k.val = c.j.val
             · -- k maps to c.j
               have hkj_n : (⟨k.val, by omega⟩ : Fin n) = c.j := Fin.ext hkj_val
               have hkj_m : k = ⟨c.j.val, hj⟩ := Fin.ext hkj_val
-              rw [if_pos hkj_n, if_pos hkj_m]
+              rw [ite_eq_left hkj_n, ite_eq_left hkj_m]
               congr 1 <;> [exact hinv_lo ⟨c.i.val, hi⟩; exact hinv_lo ⟨c.j.val, hj⟩]
             · have hkj_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.j := fun h => hkj_val (congr_arg Fin.val h)
               have hkj_m : k ≠ ⟨c.j.val, hj⟩ := fun h => hkj_val (congr_arg Fin.val h)
-              rw [if_neg hkj_n, if_neg hkj_m]
+              rw [ite_eq_right hkj_n, ite_eq_right hkj_m]
               exact hinv_lo k
         · -- hi invariant: positions ≥ m stay true
           intro i him
           simp only [Comparator.apply]
           have hne_i : i ≠ c.i := by intro heq; subst heq; omega
           have hne_j : i ≠ c.j := by intro heq; subst heq; omega
-          rw [if_neg hne_i, if_neg hne_j]
+          rw [ite_eq_right hne_i, ite_eq_right hne_j]
           exact hinv_hi i him
       · -- c.i < m, c.j ≥ m: comparator filtered out
         simp only [hi, hj, dite_true, dite_false]
@@ -344,18 +344,18 @@ private lemma restrictWires_exec_foldl {n m : ℕ} (hm : m ≤ n)
           by_cases hki_val : k.val = c.i.val
           · -- k maps to c.i: min(w_n(c.i), w_n(c.j)) where c.j ≥ m so w_n(c.j) = true
             have hki_n : (⟨k.val, by omega⟩ : Fin n) = c.i := Fin.ext hki_val
-            rw [if_pos hki_n]
+            rw [ite_eq_left hki_n]
             have hcj_true := hinv_hi c.j (by omega)
             rw [hcj_true, min_eq_left (Bool.le_true _)]
             -- Goal: w_n c.i = w_m k
             -- hinv_lo k : w_n ⟨k.val, _⟩ = w_m k, and ⟨k.val, _⟩ = c.i
             rw [← hki_n]; exact hinv_lo k
           · have hki_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.i := fun h => hki_val (congr_arg Fin.val h)
-            rw [if_neg hki_n]
+            rw [ite_eq_right hki_n]
             -- k.val < m but c.j.val ≥ m, so k ≠ c.j
             have hkj_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.j := by
               intro heq; have := congr_arg Fin.val heq; simp at this; omega
-            rw [if_neg hkj_n]
+            rw [ite_eq_right hkj_n]
             exact hinv_lo k
         · -- hi invariant: positions ≥ m stay true
           intro i him
@@ -363,13 +363,13 @@ private lemma restrictWires_exec_foldl {n m : ℕ} (hm : m ≤ n)
           by_cases hki : i = c.i
           · -- c.i < m but i ≥ m — contradiction
             subst hki; omega
-          · rw [if_neg hki]
+          · rw [ite_eq_right hki]
             by_cases hkj : i = c.j
             · -- max(w_n(c.i), w_n(c.j)) where c.j ≥ m so w_n(c.j) = true
-              rw [if_pos hkj]
+              rw [ite_eq_left hkj]
               have := hinv_hi c.j (by omega)
               rw [this, max_eq_right (Bool.le_true _)]
-            · rw [if_neg hkj]; exact hinv_hi i him
+            · rw [ite_eq_right hkj]; exact hinv_hi i him
     · -- c.i ≥ m: both endpoints ≥ m, comparator filtered, complete no-op
       simp only [hi, dite_false]
       apply ih
@@ -377,23 +377,23 @@ private lemma restrictWires_exec_foldl {n m : ℕ} (hm : m ≤ n)
         simp only [Comparator.apply]
         have hki_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.i := by
           intro heq; have := congr_arg Fin.val heq; simp at this; omega
-        rw [if_neg hki_n]
+        rw [ite_eq_right hki_n]
         -- c.j > c.i ≥ m > k.val, so ⟨k.val, _⟩ ≠ c.j
         have hkj_n : (⟨k.val, by omega⟩ : Fin n) ≠ c.j := by
           intro heq; have := congr_arg Fin.val heq; simp at this
           have := c.h; exact absurd (show c.i.val < c.j.val from this) (by omega)
-        rw [if_neg hkj_n]; exact hinv_lo k
+        rw [ite_eq_right hkj_n]; exact hinv_lo k
       · intro i him
         simp only [Comparator.apply]
         have h_ci_true := hinv_hi c.i (by omega)
         have h_cj_true := hinv_hi c.j (by
           have : c.i.val < c.j.val := c.h; omega)
         by_cases hki : i = c.i
-        · rw [if_pos hki, h_ci_true, h_cj_true]; simp
-        · rw [if_neg hki]
+        · rw [ite_eq_left hki, h_ci_true, h_cj_true]; simp
+        · rw [ite_eq_right hki]
           by_cases hkj : i = c.j
-          · rw [if_pos hkj, h_ci_true, h_cj_true]; simp
-          · rw [if_neg hkj]; exact hinv_hi i him
+          · rw [ite_eq_left hkj, h_ci_true, h_cj_true]; simp
+          · rw [ite_eq_right hkj]; exact hinv_hi i him
 
 /-- Sorting is preserved by wire restriction: if the original network sorts
     all inputs, so does the restricted network. Uses the 0-1 principle to

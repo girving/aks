@@ -59,7 +59,7 @@ lemma card_filter_val_lt (n t : ℕ) (h : t ≤ n) :
   · have : (Finset.univ.filter (fun i : Fin n ↦ i.val < t)) = Finset.Iio ⟨t, ht⟩ := by
       ext i; simp [Finset.mem_Iio, Fin.lt_def]
     rw [this, Fin.card_Iio]
-  · push_neg at ht; obtain rfl := le_antisymm h ht
+  · push Not at ht; obtain rfl := le_antisymm h ht
     have : (Finset.univ.filter (fun i : Fin t ↦ i.val < t)) = Finset.univ := by ext i; simp
     rw [this, Finset.card_fin]
 
@@ -81,7 +81,7 @@ lemma card_filter_val_ge (n thresh : ℕ) (h : thresh ≤ n) :
 /-- Strict inequality from `≤` and `≠` for `Fin`. -/
 lemma Fin.lt_of_le_of_ne {n : ℕ} {a b : Fin n} (h1 : a ≤ b) (h2 : a ≠ b) : a < b := by
   by_contra h
-  push_neg at h
+  push Not at h
   exact h2 (Fin.le_antisymm h1 h)
 
 
@@ -125,6 +125,12 @@ lemma rank_fin_od_val {n : ℕ} (i : Fin n) :
 @[simp] lemma rank_fin_od {n : ℕ} (a : (Fin n)ᵒᵈ) :
     rank a = n - 1 - a.val :=
   rank_fin_od_val (OrderDual.ofDual a)
+
+/-- `rank` on `(Fin n)ᵒᵈ` applied to a term of type `Fin n`. Matches goals after unfolding
+    `EpsilonFinalHalved`, where `w pos` has type `Fin n` since `w : Fin n → Fin n`. -/
+@[simp] lemma rank_fin_od_apply {n : ℕ} (a : Fin n) :
+    @rank (Fin n)ᵒᵈ _ _ a = n - 1 - a.val :=
+  rank_fin_od_val a
 
 
 /-! **Fin (2 * m) Partition Helpers** -/

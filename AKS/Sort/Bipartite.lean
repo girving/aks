@@ -28,8 +28,8 @@ lemma bipartite_apply_top_le {n m : ℕ} {α : Type*} [LinearOrder α]
     c.apply w k ≤ w k := by
   have hkj : k ≠ c.j := fun h => absurd (h ▸ hk) (by omega)
   by_cases hki : k = c.i
-  · subst hki; unfold Comparator.apply; rw [if_pos rfl]; exact min_le_left _ _
-  · unfold Comparator.apply; rw [if_neg hki, if_neg hkj]
+  · subst hki; unfold Comparator.apply; rw [ite_eq_left rfl]; exact min_le_left _ _
+  · unfold Comparator.apply; rw [ite_eq_right hki, ite_eq_right hkj]
 
 /-- Applying a bipartite comparator: bottom values can only increase. -/
 lemma bipartite_apply_bot_ge {n m : ℕ} {α : Type*} [LinearOrder α]
@@ -39,8 +39,8 @@ lemma bipartite_apply_bot_ge {n m : ℕ} {α : Type*} [LinearOrder α]
     w k ≤ c.apply w k := by
   have hki : k ≠ c.i := fun h => absurd (h ▸ hk) (by omega)
   by_cases hkj : k = c.j
-  · subst hkj; unfold Comparator.apply; rw [if_neg hki, if_pos rfl]; exact le_max_right _ _
-  · unfold Comparator.apply; rw [if_neg hki, if_neg hkj]
+  · subst hkj; unfold Comparator.apply; rw [ite_eq_right hki, ite_eq_left rfl]; exact le_max_right _ _
+  · unfold Comparator.apply; rw [ite_eq_right hki, ite_eq_right hkj]
 
 /-- A comparator establishes order between its two wires: output[i] ≤ output[j]. -/
 lemma comparator_apply_order {n : ℕ} {α : Type*} [LinearOrder α]
@@ -48,7 +48,7 @@ lemma comparator_apply_order {n : ℕ} {α : Type*} [LinearOrder α]
     c.apply w c.i ≤ c.apply w c.j := by
   have hij : c.j ≠ c.i := c.h.ne'
   unfold Comparator.apply
-  rw [if_pos rfl, if_neg hij, if_pos rfl]
+  rw [ite_eq_left rfl, ite_eq_right hij, ite_eq_left rfl]
   exact le_trans (min_le_left _ _) (le_max_left _ _)
 
 /-- Executing a list of bipartite comparators preserves ordering between

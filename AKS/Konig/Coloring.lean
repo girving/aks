@@ -78,13 +78,13 @@ def RegBipartite.removeMatching {m d : ℕ} (B : RegBipartite m (d + 1))
           true_and]
         split_ifs with h
         · -- q.val < (M.portOf v).val
-          rw [Fin.succAbove, if_pos (show (⟨q.val, by omega⟩ : Fin d).castSucc < M.portOf v by
+          rw [Fin.succAbove, ite_eq_left (show (⟨q.val, by omega⟩ : Fin d).castSucc < M.portOf v by
             simp only [Fin.lt_def, Fin.val_castSucc]; exact h)]
           exact hq_mem
         · -- q.val ≥ (M.portOf v).val
-          push_neg at h
+          push Not at h
           have hlt : (M.portOf v).val < q.val := Nat.lt_of_le_of_ne h (Ne.symm hne_val)
-          rw [Fin.succAbove, if_neg (show ¬((⟨q.val - 1, by omega⟩ : Fin d).castSucc <
+          rw [Fin.succAbove, ite_eq_right (show ¬((⟨q.val - 1, by omega⟩ : Fin d).castSucc <
               M.portOf v) by simp only [Fin.lt_def, Fin.val_castSucc]; omega)]
           show B.edges v (Fin.succ ⟨q.val - 1, _⟩) = u
           have : (Fin.succ ⟨q.val - 1, by omega⟩ : Fin (d + 1)) = q :=
@@ -101,7 +101,7 @@ def RegBipartite.removeMatching {m d : ℕ} (B : RegBipartite m (d + 1))
           · -- castSucc p < pivot, ¬((castSucc p).val < pivot.val) → impossible
             exact absurd (Fin.lt_def.mp h₁) h₂
           · -- ¬(castSucc p < pivot), (succ p).val < pivot.val → impossible
-            exfalso; push_neg at h₁
+            exfalso; push Not at h₁
             have := Fin.le_def.mp h₁; simp only [Fin.val_castSucc] at this
             simp only [Fin.val_succ] at h₃; omega
           · -- ¬(castSucc p < pivot), ¬((succ p).val < pivot.val)
@@ -126,10 +126,10 @@ def RegBipartite.removeMatching {m d : ℕ} (B : RegBipartite m (d + 1))
           · -- q.val < pivot.val, ¬(castSucc ⟨q.val, _⟩ < pivot) → impossible
             exfalso; simp only [Fin.lt_def, Fin.val_castSucc] at h₂; omega
           · -- ¬(q.val < pivot.val), castSucc ⟨q.val - 1, _⟩ < pivot → impossible
-            exfalso; push_neg at h₁
+            exfalso; push Not at h₁
             simp only [Fin.lt_def, Fin.val_castSucc] at h₃; omega
           · -- ¬(q.val < pivot.val), ¬(castSucc ⟨q.val - 1, _⟩ < pivot)
-            push_neg at h₁
+            push Not at h₁
             simp only [Fin.val_succ]; omega
 
 

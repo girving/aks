@@ -70,9 +70,9 @@ theorem zigzag_spectral_bound {n₁ d₁ d₂ : ℕ}
   have h_tilde : ∀ x, Q x = 0 → ‖B x‖ ≤ lam₂ * ‖x‖ := by
     intro x hQx
     have h1 : (1 - Q) x = x := by
-      simp only [ContinuousLinearMap.sub_apply, ContinuousLinearMap.one_apply, hQx, sub_zero]
+      simp only [_root_.sub_apply, one_apply_eq_self, hQx, sub_zero]
     calc ‖B x‖
-        = ‖(B * (1 - Q)) x‖ := by rw [ContinuousLinearMap.mul_apply, h1]
+        = ‖(B * (1 - Q)) x‖ := by rw [mul_apply_eq_comp, h1]
       _ ≤ ‖B * (1 - Q)‖ * ‖x‖ := (B * (1 - Q)).le_opNorm x
       _ ≤ spectralGap G₂ * ‖x‖ := by
           exact mul_le_mul_of_nonneg_right
@@ -327,7 +327,7 @@ theorem zigzagFamily_min_div_bound {D : ℕ} (hD : 2 ≤ D)
   · -- k ≥ 1: by minimality, previous level has < m vertices
     have hmin : ¬ (m ≤ (zigzagFamily H₀ (k - 1)).1) :=
       hk_min (k - 1) (Nat.sub_lt hk_pos Nat.one_pos)
-    push_neg at hmin
+    push Not at hmin
     rw [zigzagFamily_size] at hmin
     have hk_eq : k - 1 + 1 = k := Nat.succ_pred_eq_of_pos hk_pos
     rw [hk_eq] at hmin
@@ -352,7 +352,7 @@ theorem pow2_dvd_zigzagFamily {a : ℕ}
   -- Need: s ≤ 4 * a * (k + 1)
   -- From hle: 2^s ≤ 2^(4*a*(k+1))
   by_contra h
-  push_neg at h
+  push Not at h
   rw [zigzagFamily_size, hB, ← pow_mul] at hle
   exact absurd hle (not_le.mpr (Nat.pow_lt_pow_right (by omega) h))
 

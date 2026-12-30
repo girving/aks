@@ -5,6 +5,7 @@ Rules (defined in DENY_ALL / DENY_MARKER / ALLOW_MARKER below):
   AKS/              — deny sorry, #exit, native_decide, axiom (noncomputable allowed per-subdir)
   AKS/Seiferas.lean — additionally deny noncomputable
   Random/           — deny sorry, #exit, axiom (native_decide allowed)
+  AKS/Deps/         — the only files that may import heavy packages (LPS, GRH, Tau Ceti), privately
 
 Usage:
   scripts/sorry-gate              # check all protected files
@@ -49,8 +50,16 @@ ALLOW_MARKER: dict[str, frozenset[str]] = {
     "native_decide": frozenset(),
     "sorry": frozenset(),
     "#exit": frozenset(),
-    "noncomputable": frozenset({"AKS/Graph/", "AKS/Halver/", "AKS/Konig/", "AKS/MGG/", "AKS/Sort/", "AKS/Separator/", "AKS/Misc/", "AKS/ZigZag/"}),
+    "noncomputable": frozenset({"AKS/Graph/", "AKS/Halver/", "AKS/Konig/", "AKS/MGG/", "AKS/Sort/", "AKS/Separator/", "AKS/Misc/", "AKS/PrimeGap/", "AKS/ZigZag/"}),
 }
+
+# Only these files may import modules of the heavy packages, and only with a plain (private)
+# `import`, so that nothing downstream loads them.
+HEAVY_DIR = "AKS/Deps/"
+HEAVY_IMPORT = re.compile(
+    r"^\s*(?P<mods>(?:(?:public|private|meta)\s+)*)import\s+(?:all\s+)?"
+    r"(?P<marker>(?:LPS1988|LPS|Solution|TauCeti|Lib|New|Main|Statements)(?:\.\S+)?)(?:\s|$)"
+)
 
 # ---------------------------------------------------------------------------
 # Helpers (shared logic with scripts/sorries)
@@ -128,7 +137,7 @@ def main() -> None:
                      for f in sys.argv[1:]]
     else:
         # Check all protected files.
-        files = sorted(f for pat in ["AKS/**/*.lean", "Random/**/*.lean"]
+        files = sorted(f for pat in ["AKS.lean", "AKS/**/*.lean", "Random/**/*.lean"]
                        for f in glob.glob(f"{root}/{pat}", recursive=True))
         relpaths = [os.path.relpath(f, root) for f in files]
 
@@ -144,6 +153,10 @@ def main() -> None:
         with open(filepath) as f:
             lines = f.readlines()
         for i, line in enumerate(lines):
+            heavy = HEAVY_IMPORT.match(line)
+            if heavy and (not relpath.startswith(HEAVY_DIR) or "public" in heavy["mods"]):
+                if block_comment_depth_at(lines, i, 0) == 0:
+                    violations.append((relpath, i + 1, "heavy import", line.rstrip()))
             for m in PATTERN.finditer(line):
                 marker = m.group("marker")
                 if is_in_comment(lines, i, line, marker, m.start()):

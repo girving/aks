@@ -134,7 +134,7 @@ theorem effectiveGamma_pos {γ cap : ℚ} (hγ : 0 < γ) (hcap : 0 < cap) (C : �
 /-- Key property: `γₑ * C = γ * cap` when `C > 0`. -/
 theorem effectiveGamma_mul (γ cap : ℚ) {C : ℕ} (hC : C ≠ 0) :
     effectiveGamma γ cap C * ↑C = γ * cap := by
-  unfold effectiveGamma; rw [if_neg hC]; field_simp
+  unfold effectiveGamma; rw [ite_eq_right hC]; field_simp
 
 /-! **Fringe** -/
 
@@ -201,7 +201,7 @@ theorem numStages_hconv_cl (p : Params) (k : ℕ) :
     -- But ceilLog gives (1/ν)^t ≥ x, so γ * cap(t) ≤ 1.
     -- Combined: γ * cap(t) = 1. Then γ * cap(t+1) = ν · γ * cap(t) = ν < 1.
     next h_not_lt =>
-    push_neg at h_not_lt
+    push Not at h_not_lt
     have hbase : (1:ℚ) < 1 / p.ν := by
       rw [one_div]; exact one_lt_inv_iff₀.mpr ⟨p.hν_pos, p.hν_lt⟩
     set x := p.γ * ↑(2 ^ k) * p.A ^ (k - 2)
@@ -272,7 +272,7 @@ theorem numStages_pre (p : Params) (k : ℕ) (t : ℕ) (ht : t < numStages p k) 
       (pow_pos (by linarith [p.hA]) _)
   -- Extract t ≤ n from the numStages definition
   have ht_le_n : t ≤ n := by
-    by_contra h; push_neg at h
+    by_contra h; push Not at h
     -- t > n, but numStages ≤ n + 1
     have : numStages p k ≤ n + 1 := by
       show (if p.γ * capacity p k n (k - 2) < 1 then n else n + 1) ≤ n + 1
@@ -282,9 +282,9 @@ theorem numStages_pre (p : Params) (k : ℕ) (t : ℕ) (ht : t < numStages p k) 
   · -- t = n, and numStages = n + 1 (else branch), so ¬(γ * cap(n) < 1)
     have : ¬ (p.γ * capacity p k n (k - 2) < 1) := by
       intro h_lt
-      have : numStages p k = n := by show (if p.γ * capacity p k n (k - 2) < 1 then n else n + 1) = n; rw [if_pos h_lt]
+      have : numStages p k = n := by show (if p.γ * capacity p k n (k - 2) < 1 then n else n + 1) = n; rw [ite_eq_left h_lt]
       omega
-    push_neg at this; exact this
+    push Not at this; exact this
   · -- t < n: ceilLog_gt gives (1/ν)^t < x, so γ * cap(t) > 1
     exact le_of_lt (cap_ge_one_of_ceilLog_gt p k t (Rat.ceilLog_gt _ _ hbase hx_pos hlt))
 

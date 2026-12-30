@@ -130,7 +130,7 @@ theorem separator_injective_initial {m n : ℕ}
     simp only [mem_filter, mem_univ, true_and, not_and, not_lt]
     intro _
     have hu_ge : ∀ i, threshold ≤ (u i).val := by
-      intro i; by_contra h_lt; push_neg at h_lt
+      intro i; by_contra h_lt; push Not at h_lt
       have : i ∈ univ.filter (fun i : Fin C ↦ (u i).val < threshold) :=
         mem_filter.mpr ⟨mem_univ _, h_lt⟩
       exact absurd (Finset.card_pos.mpr ⟨i, this⟩) (by omega)
@@ -221,7 +221,7 @@ theorem separator_injective_final {m n : ℕ}
     simp only [mem_filter, mem_univ, true_and, not_and, not_le]
     intro _
     have hu_lt : ∀ i, (u i).val < threshold := by
-      intro i; by_contra h_ge; push_neg at h_ge
+      intro i; by_contra h_ge; push Not at h_ge
       have : i ∈ univ.filter (fun i : Fin C ↦ threshold ≤ (u i).val) :=
         mem_filter.mpr ⟨mem_univ _, h_ge⟩
       exact absurd (Finset.card_pos.mpr ⟨i, this⟩) (by omega)
@@ -266,7 +266,7 @@ theorem separator_injective_final {m n : ℕ}
   have hC_pos : (0 : ℝ) < C := by exact_mod_cast Nat.pos_of_ne_zero hC0
   -- Apply SepFinal with γ' = a/C
   have hsep_app := hsep ((a : ℝ) / ↑C) hγ'_nn hγ'_le
-  simp only [Fintype.card_orderDual, Fintype.card_fin, rank_fin_od] at hsep_app
+  simp only [Fintype.card_orderDual, Fintype.card_fin, rank_fin_od, rank_fin_od_apply] at hsep_app
   -- Need: ⌊(a / C) * C⌋₊ = a
   have hfloor_a : ⌊(a : ℝ) / ↑C * ↑C⌋₊ = a := by
     rw [div_mul_cancel₀ _ (ne_of_gt hC_pos)]
@@ -665,7 +665,7 @@ theorem separator_filter_strangers (p : Params) (k : ℕ)
   -- Non-root, S nonempty: shared setup for separator analysis
   have hcl_pos : 0 < c.l := Nat.pos_of_ne_zero hcl
   have hf_lt : f < C / 2 := by
-    by_contra hge; push_neg at hge
+    by_contra hge; push Not at hge
     have ⟨hl, hr⟩ := split_leaf regs f hge
     exact hS_nonempty.ne_empty (Finset.eq_empty_iff_forall_notMem.mpr fun r hr_S ↦ by
       have := hS_mid hr_S; rw [hl, hr, Finset.union_empty] at this
@@ -682,7 +682,7 @@ theorem separator_filter_strangers (p : Params) (k : ℕ)
   have hγₑ_le : γₑ ≤ 1 / 2 := by
     change effectiveGamma p.γ (capacity p k t c.l) n_local ≤ 1 / 2
     unfold effectiveGamma
-    rw [if_neg (show n_local ≠ 0 from by omega)]
+    rw [ite_eq_right (show n_local ≠ 0 from by omega)]
     rw [div_le_div_iff₀ (by exact_mod_cast hn_pos : (0 : ℚ) < ↑n_local) (by norm_num : (0 : ℚ) < 2)]
     rw [one_mul]; show p.γ * ↑(capacity p k t c.l) * 2 ≤ ↑(2 * (C / 2))
     push_cast

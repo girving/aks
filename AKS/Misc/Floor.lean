@@ -5,7 +5,7 @@ module
   Lemmas bridging `⌊·⌋₊` between `ℚ` and `ℝ`.
 -/
 
-public import Mathlib.Data.Real.Archimedean
+public import Mathlib.Algebra.Order.Archimedean.Real.Basic
 
 @[expose] public section
 

@@ -199,7 +199,7 @@ theorem rvwBound_mono_right {a b₁ b₂ : ℝ}
 private lemma hat_tilde_orthogonal {n : ℕ} (Q : EuclideanSpace ℝ (Fin n) →L[ℝ] EuclideanSpace ℝ (Fin n))
     (hQ_proj : Q * Q = Q) (hQ_sa : IsSelfAdjoint Q) (x : EuclideanSpace ℝ (Fin n)) :
     @inner ℝ _ _ (Q x) ((1 - Q) x) = 0 := by
-  simp only [ContinuousLinearMap.sub_apply, ContinuousLinearMap.one_apply, inner_sub_right]
+  simp only [_root_.sub_apply, one_apply_eq_self, inner_sub_right]
   -- ⟨Qx, x⟩ = ⟨Q²x, x⟩ = ⟨Qx, Qx⟩ by Q²=Q and self-adjointness
   have : @inner ℝ _ _ (Q x) x = @inner ℝ _ _ (Q x) (Q x) := by
     conv_lhs => rw [show Q x = (Q * Q) x from by rw [hQ_proj]]
@@ -211,7 +211,7 @@ private lemma hat_tilde_norm_sq {n : ℕ} (Q : EuclideanSpace ℝ (Fin n) →L[�
     (hQ_proj : Q * Q = Q) (hQ_sa : IsSelfAdjoint Q) (x : EuclideanSpace ℝ (Fin n)) :
     ‖x‖ ^ 2 = ‖Q x‖ ^ 2 + ‖(1 - Q) x‖ ^ 2 := by
   have decomp : x = Q x + (1 - Q) x := by
-    simp only [ContinuousLinearMap.sub_apply, ContinuousLinearMap.one_apply]; abel
+    simp only [_root_.sub_apply, one_apply_eq_self]; abel
   conv_lhs => rw [decomp]
   rw [sq, norm_add_sq_eq_norm_sq_add_norm_sq_of_inner_eq_zero _ _
       (hat_tilde_orthogonal Q hQ_proj hQ_sa x), ← sq, ← sq]
@@ -221,7 +221,7 @@ private lemma meanProj_annihilates_tilde {n : ℕ}
     (P Q : EuclideanSpace ℝ (Fin n) →L[ℝ] EuclideanSpace ℝ (Fin n))
     (hPQ : P * Q = P) (x : EuclideanSpace ℝ (Fin n)) :
     P ((1 - Q) x) = 0 := by
-  show (P * (1 - Q)) x = 0; rw [mul_sub, mul_one, hPQ, sub_self, ContinuousLinearMap.zero_apply]
+  show (P * (1 - Q)) x = 0; rw [mul_sub, mul_one, hPQ, sub_self, _root_.zero_apply]
 
 /-- Helper: Bound the hat block term |⟨(QΣQ - P)x̂, x̂⟩| ≤ λ₁·‖x̂‖². -/
 private lemma hat_block_bound {n : ℕ}
@@ -269,7 +269,7 @@ private lemma tilde_contraction_bound {n : ℕ}
   -- (1 - Q) x is in ker(Q) since Q((1-Q)x) = (Q - Q²)x = 0
   have hker : Q ((1 - Q) x) = 0 := by
     change (Q * (1 - Q)) x = 0
-    rw [mul_sub, mul_one, hQ_proj, sub_self, ContinuousLinearMap.zero_apply]
+    rw [mul_sub, mul_one, hQ_proj, sub_self, _root_.zero_apply]
   exact h_tilde ((1 - Q) x) hker
 
 /-- For a self-adjoint involution Σ, `|⟨Σv, v⟩| ≤ ‖v‖²`. -/
@@ -443,7 +443,7 @@ lemma quadratic_root_upper_bound {x c d : ℝ}
     -- (x - r) * (x - r') ≤ 0 and (x - r') > 0, so (x - r) ≤ 0
     have : x - r ≤ 0 := by
       by_contra h_contra
-      push_neg at h_contra
+      push Not at h_contra
       have : 0 < (x - r) * (x - r') := mul_pos h_contra h_pos
       linarith
     linarith
@@ -728,10 +728,10 @@ private lemma B_decomp_orthog {n : ℕ}
   have hQ_sym := ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric.mp hQ_sa
   have hQ_tilde : Q ((1 - Q) y) = 0 := by
     change (Q * (1 - Q)) y = 0
-    rw [mul_sub, mul_one, hQ_proj, sub_self, ContinuousLinearMap.zero_apply]
+    rw [mul_sub, mul_one, hQ_proj, sub_self, _root_.zero_apply]
   constructor
   · have : y = Q y + (1 - Q) y := by
-      simp [ContinuousLinearMap.sub_apply, ContinuousLinearMap.one_apply]
+      simp [_root_.sub_apply, one_apply_eq_self]
     conv_lhs => rw [this]
     rw [map_add, show B (Q y) = (B * Q) y from rfl, hBQ]
   · calc @inner ℝ _ _ (Q y) (B ((1 - Q) y))
@@ -752,7 +752,7 @@ private lemma hat_sig_inner_bound {n : ℕ}
   have hQ_sym := ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric.mp hQ_sa
   have key : @inner ℝ _ _ (Sig (Q y)) (Q y) =
       @inner ℝ _ _ ((Q * Sig * Q - P) (Q y)) (Q y) := by
-    simp only [ContinuousLinearMap.sub_apply, ContinuousLinearMap.mul_apply,
+    simp only [_root_.sub_apply, mul_apply_eq_comp,
       hQ_Qy, hP_Qy, sub_zero]
     -- Goal: inner (Sig (Q y)) (Q y) = inner (Q (Sig (Q y))) (Q y)
     -- By Q-symmetry: inner (Q u) v = inner u (Q v), applied with u = Sig(Qy), v = Qy
@@ -866,7 +866,7 @@ theorem rvw_operator_norm_bound
     ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric.mpr hW_sym
   -- W - P is self-adjoint (Star diamond workaround)
   have hWP_sa : IsSelfAdjoint (W - P) := by
-    rw [ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric, ContinuousLinearMap.coe_sub]
+    rw [ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric, ContinuousLinearMap.toLinearMap_sub]
     exact hW_sym.sub hP_sym
   have hWP_sym := ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric.mp hWP_sa
   -- WP = P, so (W-P)P = 0
@@ -879,7 +879,7 @@ theorem rvw_operator_norm_bound
   have hPy : P y = 0 := by
     simp [y, map_sub, show P (P x) = (P * P) x from rfl, hP_proj]
   have hWP_annihil : (W - P) (P x) = 0 := by
-    simp [ContinuousLinearMap.sub_apply, show W (P x) = (W * P) x from rfl, hWP,
+    simp [_root_.sub_apply, show W (P x) = (W * P) x from rfl, hWP,
           show P (P x) = (P * P) x from rfl, hP_proj]
   -- ⟨(W-P)y, Px⟩ = 0 by self-adjointness + annihilation
   have h_cross_zero : @inner ℝ _ _ ((W - P) y) (P x) = 0 := by
@@ -893,7 +893,7 @@ theorem rvw_operator_norm_bound
     rw [inner_add_right, h_cross_zero, zero_add]
   -- ⟨(W-P)y, y⟩ = ⟨Wy, y⟩ since Py = 0
   have hWP_to_W : @inner ℝ _ _ ((W - P) y) y = @inner ℝ _ _ (W y) y := by
-    simp [ContinuousLinearMap.sub_apply, hPy]
+    simp [_root_.sub_apply, hPy]
   -- ⟨Wy, y⟩ = ⟨Σ(By), By⟩
   have hW_to_sig := walk_inner_eq_sig W B Sig hfact hB_sa y
   rw [hreduce, hWP_to_W, hW_to_sig]
@@ -927,7 +927,7 @@ lemma rvwBound_le_of_poly {lam₁ lam₂ c : ℝ}
   have hx_nn := rvwBound_nonneg lam₁ lam₂ hlam₁_nn (le_of_lt hlam₂_pos) hlam₂_le
   have hx_quad := rvwBound_quadratic_eq lam₁ lam₂
   by_contra hlt
-  push_neg at hlt
+  push Not at hlt
   have hxc : 0 < x - c := by linarith
   have hsum : x + c ≤ (1 - lam₂ ^ 2) * lam₁ := by
     have h1 : (x - c) * (x + c) ≤ (1 - lam₂ ^ 2) * lam₁ * (x - c) := by nlinarith
@@ -938,7 +938,7 @@ lemma rvwBound_le_of_poly {lam₁ lam₂ c : ℝ}
         (mul_nonneg hlam₁_nn hx_nn)]
     nlinarith [sq_nonneg (x - lam₂)]
   have hc_pos : 0 < c := by
-    by_contra hc0; push_neg at hc0
+    by_contra hc0; push Not at hc0
     have : c = 0 := le_antisymm (by linarith) hc_nn
     subst this; nlinarith [sq_nonneg lam₂]
   have hcoeff_le : (1 - lam₂ ^ 2) * lam₁ ≤ c := by

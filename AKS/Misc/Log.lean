@@ -161,7 +161,7 @@ theorem Nat.ceilRatLog.go_spec (p q a b : ℕ)
       subst hpn; subst hqn
       exact ⟨h, fun m hm1 hm2 ↦ by omega⟩
     · next h =>
-      push_neg at h
+      push Not at h
       have := ih (k + 1) (pn * p) (qn * q)
         (by rw [hpn]; ring) (by rw [hqn]; ring) (by omega)
       obtain ⟨hspec, hmin⟩ := this
@@ -180,7 +180,7 @@ theorem Nat.ceilRatLog_spec {p q a b : ℕ} (hp : q < p) (hq : 0 < q) (hb : 0 < 
   split
   · next h => simp; omega
   · next h =>
-    push_neg at h
+    push Not at h
     exact (Nat.ceilRatLog.go_spec p q a b hp hq hb (q * a) 0 1 1 (by simp) (by simp) (by omega)).1
 
 /-- `ceilRatLog` is minimal: for `m < n`, the bound doesn't hold. -/
@@ -198,7 +198,7 @@ theorem Nat.ceilRatLog_mono {p q : ℕ} (hp : q < p) (hq : 0 < q)
     {a a' b b' : ℕ} (ha : a' ≤ a) (hb : b ≤ b') (hb' : 0 < b) :
     Nat.ceilRatLog p q a' b' ≤ Nat.ceilRatLog p q a b := by
   by_contra hlt
-  push_neg at hlt
+  push Not at hlt
   have hb'_pos : 0 < b' := by omega
   have h1 := ceilRatLog_min hp hq hb'_pos hlt
   have h2 := ceilRatLog_spec hp hq hb' (a := a) (b := b)
@@ -215,7 +215,7 @@ theorem Nat.ceilRatLog_mono {p q : ℕ} (hp : q < p) (hq : 0 < q)
 theorem Nat.ceilRatLog_le_of_le {p q a b : ℕ} (hp : q < p) (hq : 0 < q) (hb : 0 < b)
     {n : ℕ} (h : a * q ^ n ≤ p ^ n * b) : Nat.ceilRatLog p q a b ≤ n := by
   by_contra hlt
-  push_neg at hlt
+  push Not at hlt
   exact Nat.not_le.mpr (ceilRatLog_min hp hq hb hlt) h
 
 /-! **ℚ ordering bridge** -/
@@ -246,7 +246,7 @@ theorem Rat.le_of_natAbs_mul_den_le {a b : ℚ} (ha : 0 < a.num) (hb : 0 < b.num
 theorem Rat.natAbs_mul_den_le_of_le {a b : ℚ} (ha : 0 < a.num) (hb : 0 < b.num)
     (h : a ≤ b) : a.num.natAbs * b.den ≤ b.num.natAbs * a.den := by
   by_contra hgt
-  push_neg at hgt
+  push Not at hgt
   have hba : b ≤ a := Rat.le_of_natAbs_mul_den_le hb ha (by omega)
   have hab : a = b := le_antisymm h hba
   rw [hab] at hgt
@@ -298,7 +298,7 @@ theorem Rat.ceilLog_mono_right {base : ℚ} (hbase : 1 < base) {x₁ x₂ : ℚ}
 theorem Rat.ceilLog_gt (base x : ℚ) (hbase : 1 < base) (hx : 0 < x)
     {m : ℕ} (hm : m < Rat.ceilLog base x) : base ^ m < x := by
   by_contra h
-  push_neg at h
+  push Not at h
   -- h : x ≤ base^m → ceilLog base x ≤ m, contradicting hm
   have hbase_num_pos : 0 < base.num := Rat.num_pos_of_pos base (lt_trans (by norm_num : (0:ℚ) < 1) hbase)
   have hpow_num_pos : 0 < (base ^ m).num := by rw [Rat.num_pow]; exact Int.pow_pos hbase_num_pos

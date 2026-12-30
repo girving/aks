@@ -96,7 +96,7 @@ theorem spectralGap_of_rayleigh_bound {N d : ℕ} (G : RegularGraph N d)
   have hP_sym : ∀ u v, @inner ℝ _ _ (P u) v = @inner ℝ _ _ u (P v) :=
     ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric.mp (meanCLM_isSelfAdjoint N)
   have hWP_sa : IsSelfAdjoint (W - P) := by
-    rw [ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric, ContinuousLinearMap.coe_sub]
+    rw [ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric, ContinuousLinearMap.toLinearMap_sub]
     exact (ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric.mp
       (walkCLM_isSelfAdjoint G)).sub
       (ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric.mp (meanCLM_isSelfAdjoint N))

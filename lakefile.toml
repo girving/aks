@@ -1,0 +1,31 @@
+name = "aks"
+defaultTargets = ["AKS"]
+
+[leanOptions]
+autoImplicit = false
+weak.linter.style.multiGoal = true
+
+# Lubotzky-Phillips-Sarnak (1988) Ramanujan graphs, ported to Lean v4.37.0
+[[require]]
+name = "lpsFormalization"
+git = "https://github.com/girving/LPS1988Ramanujan-Lean"
+rev = "5d28dd7e2e55d1a89507d369d8f4509f5c93c94e"
+
+# The Generalized Riemann Hypothesis (community edition), for tight prime gaps
+[[require]]
+name = "GRH"
+git = "https://github.com/girving/riemann-hypothesis"
+rev = "536282ea79616ba7f74062703d3a89d9b16d85ec"
+
+# Last, so that Mathlib's own pins win
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.37.0"
+
+[[lean_lib]]
+name = "AKS"
+
+[[lean_lib]]
+name = "Challenge"

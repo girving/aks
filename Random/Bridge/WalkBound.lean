@@ -42,7 +42,7 @@ theorem spectralGap_le_of_walk_bound
   -- (W - P)f = Wg since WP = P
   have hWP := walkCLM_comp_meanCLM G hd f
   have hWPg : (G.walkCLM - meanCLM n) f = G.walkCLM g := by
-    simp only [ContinuousLinearMap.sub_apply, hg_def, map_sub, hWP]
+    simp only [_root_.sub_apply, hg_def, map_sub, hWP]
   rw [hWPg]
   -- g is mean-zero
   have hg_mean : meanCLM n g = 0 := by

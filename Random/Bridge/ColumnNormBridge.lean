@@ -44,21 +44,21 @@ theorem fold_set_getElem? (g : Nat → Int) (n m : Nat) (hm : m ≤ n) (v : Nat)
   | zero =>
     simp [Nat.fold_zero]
     by_cases hv : v < n
-    · rw [if_pos hv, Array.getElem?_replicate, if_pos hv]
-    · rw [if_neg hv, Array.getElem?_replicate, if_neg hv]
+    · rw [ite_eq_left hv, Array.getElem?_replicate, ite_eq_left hv]
+    · rw [ite_eq_right hv, Array.getElem?_replicate, ite_eq_right hv]
   | succ k ih =>
     rw [Nat.fold_succ, Array.set!, Array.getElem?_setIfInBounds]
     by_cases hkv : k = v
     · subst hkv
-      rw [if_pos rfl, if_pos (by rw [fold_set_size g n k (by omega)]; omega), if_pos (by omega)]
+      rw [ite_eq_left rfl, ite_eq_left (by rw [fold_set_size g n k (by omega)]; omega), ite_eq_left (by omega)]
       simp
-    · rw [if_neg hkv, ih (by omega)]
+    · rw [ite_eq_right hkv, ih (by omega)]
       by_cases hv : v < n
-      · rw [if_pos hv, if_pos hv]; congr 1
+      · rw [ite_eq_left hv, ite_eq_left hv]; congr 1
         by_cases hvk : v < k
-        · rw [if_pos hvk, if_pos (by omega)]
-        · rw [if_neg hvk, if_neg (by omega)]
-      · rw [if_neg hv, if_neg hv]
+        · rw [ite_eq_left hvk, ite_eq_left (by omega)]
+        · rw [ite_eq_right hvk, ite_eq_right (by omega)]
+      · rw [ite_eq_right hv, ite_eq_right hv]
 
 /-- `getD` from `getElem? = some`. -/
 private theorem getD_of_getElem?_some {arr : Array Int} {i : Nat} {v : Int}
@@ -75,7 +75,7 @@ private theorem getD_of_getElem?_some {arr : Array Int} {i : Nat} {v : Int}
 /-- `getD` of array-builder fold at set indices. -/
 theorem fold_set_getD (g : Nat → Int) (n m : Nat) (hm : m ≤ n) (k : Nat) (hk : k < m) :
     (Nat.fold m (fun i _ arr => arr.set! i (g i)) (Array.replicate n (0:Int))).getD k 0 = g k :=
-  getD_of_getElem?_some (by rw [fold_set_getElem? g n m hm]; rw [if_pos (by omega), if_pos hk])
+  getD_of_getElem?_some (by rw [fold_set_getElem? g n m hm]; rw [ite_eq_left (by omega), ite_eq_left hk])
 
 /-- `sumTo g n = Nat.fold n (fun p _ acc => acc + g p) 0`. -/
 theorem sumTo_eq_fold (g : Nat → Int) (n : Nat) :
@@ -148,7 +148,7 @@ theorem mulAdjWith_getElem? (f : Nat → Nat) (z : Array Int) (n d v : Nat) :
 theorem mulAdjWith_getD (f : Nat → Nat) (z : Array Int) (n d v : Nat) (hv : v < n) :
     (mulAdjWith f z n d).getD v 0 =
     Nat.fold d (fun p _ acc => acc + z[f (v * d + p)]!) 0 :=
-  getD_of_getElem?_some (by rw [mulAdjWith_getElem?, if_pos hv])
+  getD_of_getElem?_some (by rw [mulAdjWith_getElem?, ite_eq_left hv])
 
 
 /-- `mulAdjEntry` equals the corresponding entry of `mulAdjPre`. -/
@@ -181,7 +181,7 @@ private theorem zCol_getD (entry : Nat → Nat → Int) (n j k : Nat) (hk : k < 
       if i.val ≤ j then entry j i.val
       else 0).getD k 0 =
     certEntryInt entry k j :=
-  getD_of_getElem?_some (by rw [zCol_spec entry n j]; rw [if_pos hk])
+  getD_of_getElem?_some (by rw [zCol_spec entry n j]; rw [ite_eq_left hk])
 
 /-- `colSum` (the column sum loop) equals `colSumZ entry n j`. -/
 private theorem colSum_spec (entry : Nat → Nat → Int) (n j : Nat) (hj : j < n) :
@@ -340,59 +340,19 @@ private theorem psdG_eq_pEntryPure
 
 /-! **Tracker step functions** -/
 
-/-- Tracker step on `Int × Bool × Int`. All branches explicitly reconstruct
-    the tuple for compatibility with `MProd` correspondence proofs. -/
+/-- Tracker step on `Int × Int × Bool`. All branches explicitly reconstruct
+    the tuple to match the desugared do-block body. -/
 private def trackerStepP (g : Nat → Int) (j : Nat) (i : Nat)
-    (s : Int × Bool × Int) : Int × Bool × Int :=
+    (s : Int × Int × Bool) : Int × Int × Bool :=
   if (i == j) = true then
-    if s.2.1 = true then (s.1, false, g i)
-    else if g i < s.2.2 then (s.1, s.2.1, g i)
+    if s.2.2 = true then (s.1, g i, false)
+    else if g i < s.2.1 then (s.1, g i, s.2.2)
     else (s.1, s.2.1, s.2.2)
   else if i < j then
     if (if g i ≥ 0 then g i else -g i) > s.1 then
       (if g i ≥ 0 then g i else -g i, s.2.1, s.2.2)
     else (s.1, s.2.1, s.2.2)
   else (s.1, s.2.1, s.2.2)
-
-/-- Tracker step on `MProd` matching the compiled do-block body. -/
-private def trackerStepM (g : Nat → Int) (j : Nat) (i : Nat)
-    (r : MProd Int (MProd Bool Int)) : MProd Int (MProd Bool Int) :=
-  if (i == j) = true then
-    if r.snd.fst = true then ⟨r.fst, false, g i⟩
-    else if g i < r.snd.snd then ⟨r.fst, r.snd.fst, g i⟩
-    else ⟨r.fst, r.snd.fst, r.snd.snd⟩
-  else if i < j then
-    if (if g i ≥ 0 then g i else -g i) > r.fst then
-      ⟨if g i ≥ 0 then g i else -g i, r.snd.fst, r.snd.snd⟩
-    else ⟨r.fst, r.snd.fst, r.snd.snd⟩
-  else ⟨r.fst, r.snd.fst, r.snd.snd⟩
-
-
-/-! **MProd–Prod correspondence** -/
-
-private def MProdProdCorr {α β γ : Type} (rm : MProd α (MProd β γ)) (rp : α × β × γ) : Prop :=
-  rm.fst = rp.1 ∧ rm.snd.fst = rp.2.1 ∧ rm.snd.snd = rp.2.2
-
-private theorem fold_preserves_corr {α β γ : Type}
-    {step_m : Nat → MProd α (MProd β γ) → MProd α (MProd β γ)}
-    {step_p : Nat → α × β × γ → α × β × γ}
-    (hstep : ∀ i rm rp, MProdProdCorr rm rp → MProdProdCorr (step_m i rm) (step_p i rp))
-    {init_m : MProd α (MProd β γ)} {init_p : α × β × γ}
-    (hinit : MProdProdCorr init_m init_p) (n : Nat) :
-    MProdProdCorr (Nat.fold n (fun i _ s => step_m i s) init_m)
-                  (Nat.fold n (fun i _ s => step_p i s) init_p) := by
-  induction n with
-  | zero => simp only [Nat.fold_zero]; exact hinit
-  | succ n ih => simp only [Nat.fold_succ]; exact hstep n _ _ ih
-
-private theorem trackerStep_corr (g : Nat → Int) (j i : Nat)
-    (rm : MProd Int (MProd Bool Int)) (rp : Int × Bool × Int)
-    (h : MProdProdCorr rm rp) :
-    MProdProdCorr (trackerStepM g j i rm) (trackerStepP g j i rp) := by
-  obtain ⟨h1, h2, h3⟩ := h
-  unfold trackerStepM trackerStepP MProdProdCorr
-  rw [h1, h2, h3]
-  split <;> split <;> (try split) <;> (try split) <;> exact ⟨rfl, rfl, rfl⟩
 
 
 /-! **Do-block = `Nat.fold` bridge** -/
@@ -401,12 +361,12 @@ private theorem ite_yield' (c : Prop) [Decidable c] (a b : β) :
     (if c then ForInStep.yield a else ForInStep.yield b) =
     ForInStep.yield (if c then a else b) := by split <;> rfl
 
-private theorem tracker_body_M (g : Nat → Int) (j : Nat) (i : Nat)
-    (r : MProd Int (MProd Bool Int)) :
+private theorem tracker_body (g : Nat → Int) (j : Nat) (i : Nat)
+    (r : Int × Int × Bool) :
     (if (i == j) = true then
-      if r.snd.fst = true then ForInStep.yield ⟨r.fst, false, g i⟩
+      if r.snd.snd = true then ForInStep.yield ⟨r.fst, g i, false⟩
       else
-        if g i < r.snd.snd then ForInStep.yield ⟨r.fst, r.snd.fst, g i⟩
+        if g i < r.snd.fst then ForInStep.yield ⟨r.fst, g i, r.snd.snd⟩
         else ForInStep.yield ⟨r.fst, r.snd.fst, r.snd.snd⟩
     else
       if i < j then
@@ -414,8 +374,8 @@ private theorem tracker_body_M (g : Nat → Int) (j : Nat) (i : Nat)
           ForInStep.yield ⟨if g i ≥ 0 then g i else -g i, r.snd.fst, r.snd.snd⟩
         else ForInStep.yield ⟨r.fst, r.snd.fst, r.snd.snd⟩
       else ForInStep.yield ⟨r.fst, r.snd.fst, r.snd.snd⟩) =
-    ForInStep.yield (trackerStepM g j i r) := by
-  unfold trackerStepM
+    ForInStep.yield (trackerStepP g j i r) := by
+  unfold trackerStepP
   split
   · split
     · rfl
@@ -427,8 +387,8 @@ private theorem tracker_body_M (g : Nat → Int) (j : Nat) (i : Nat)
 private theorem tracker_3var_eq_fold (g : Nat → Int) (j n : Nat) (e₀ d₀ : Int) (f₀ : Bool) :
     (Id.run do
       let mut epsMax := e₀
-      let mut first := f₀
       let mut minDiag := d₀
+      let mut first := f₀
       for i in [:n] do
         let pij := g i
         if i == j then
@@ -437,15 +397,15 @@ private theorem tracker_3var_eq_fold (g : Nat → Int) (j n : Nat) (e₀ d₀ : 
         else if i < j then
           let absPij := if pij >= 0 then pij else -pij
           if absPij > epsMax then epsMax := absPij
-      return (epsMax, first, minDiag)) =
-    Nat.fold n (fun i _ s => trackerStepP g j i s) (e₀, f₀, d₀) := by
+      return (epsMax, minDiag, first)) =
+    Nat.fold n (fun i _ s => trackerStepP g j i s) (e₀, d₀, f₀) := by
   simp only [Id.run, bind, pure, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.div_one,
     Nat.sub_zero, Nat.add_sub_cancel]
-  have hbody_ext : (fun i (r : MProd Int (MProd Bool Int)) =>
+  have hbody_ext : (fun i (r : Int × Int × Bool) =>
       (if (i == j) = true then
-        if r.snd.fst = true then ForInStep.yield ⟨r.fst, false, g i⟩
+        if r.snd.snd = true then ForInStep.yield ⟨r.fst, g i, false⟩
         else
-          if g i < r.snd.snd then ForInStep.yield ⟨r.fst, r.snd.fst, g i⟩
+          if g i < r.snd.fst then ForInStep.yield ⟨r.fst, g i, r.snd.snd⟩
           else ForInStep.yield ⟨r.fst, r.snd.fst, r.snd.snd⟩
       else
         if i < j then
@@ -453,15 +413,10 @@ private theorem tracker_3var_eq_fold (g : Nat → Int) (j n : Nat) (e₀ d₀ : 
             ForInStep.yield ⟨if g i ≥ 0 then g i else -g i, r.snd.fst, r.snd.snd⟩
           else ForInStep.yield ⟨r.fst, r.snd.fst, r.snd.snd⟩
         else ForInStep.yield ⟨r.fst, r.snd.fst, r.snd.snd⟩ : Id (ForInStep _))) =
-      (fun i r => (ForInStep.yield (trackerStepM g j i r) : Id (ForInStep _))) :=
-    funext fun i => funext fun r => tracker_body_M g j i r
-  conv in fun i r => _ => rw [hbody_ext]
-  rw [forIn_range'_eq_fold (trackerStepM g j)]
+      (fun i r => (ForInStep.yield (trackerStepP g j i r) : Id (ForInStep _))) :=
+    funext fun i => funext fun r => tracker_body g j i r
+  rw [hbody_ext, forIn_range'_eq_fold (trackerStepP g j)]
   simp only [Nat.zero_add]
-  have corr := fold_preserves_corr
-    (trackerStep_corr g j) (⟨rfl, rfl, rfl⟩ : MProdProdCorr ⟨e₀, f₀, d₀⟩ (e₀, f₀, d₀)) n
-  obtain ⟨c1, c2, c3⟩ := corr
-  refine Prod.ext ?_ (Prod.ext ?_ ?_) <;> assumption
 
 
 /-! **Fold characterization** -/
@@ -472,18 +427,18 @@ private def foldMax (g : Nat → Int) : Nat → Int
 
 private theorem step_offdiag (g : Nat → Int) (j i : Nat) (e d : Int) (f : Bool)
     (hi : i < j) :
-    trackerStepP g j i (e, f, d) = (max e (intAbs (g i)), f, d) := by
+    trackerStepP g j i (e, d, f) = (max e (intAbs (g i)), d, f) := by
   unfold trackerStepP
   have hbeq : (i == j) = false := beq_false_of_ne (by omega)
   simp only [hbeq, Bool.false_eq_true, ite_false, hi, ite_true]
-  show (if intAbs (g i) > e then (intAbs (g i), f, d) else (e, f, d)) = _
+  show (if intAbs (g i) > e then (intAbs (g i), d, f) else (e, d, f)) = _
   by_cases h : intAbs (g i) > e
-  · rw [if_pos h]; congr 1; omega
-  · rw [if_neg h]; congr 1; omega
+  · rw [ite_eq_left h]; congr 1; omega
+  · rw [ite_eq_right h]; congr 1; omega
 
 private theorem step_diag (g : Nat → Int) (j : Nat) (e d : Int) (f : Bool) :
-    trackerStepP g j j (e, f, d) =
-    (e, false, if f then g j else min d (g j)) := by
+    trackerStepP g j j (e, d, f) =
+    (e, if f then g j else min d (g j), false) := by
   unfold trackerStepP
   simp only [beq_self_eq_true, ite_true]
   by_cases hf : f = true
@@ -494,7 +449,7 @@ private theorem step_diag (g : Nat → Int) (j : Nat) (e d : Int) (f : Bool) :
     · simp only [hlt, ite_true, show min d (g j) = g j from by omega]
     · simp only [hlt, ite_false, show min d (g j) = d from by omega]
 
-private theorem step_skip (g : Nat → Int) (j i : Nat) (s : Int × Bool × Int)
+private theorem step_skip (g : Nat → Int) (j i : Nat) (s : Int × Int × Bool)
     (hi : i > j) : trackerStepP g j i s = s := by
   unfold trackerStepP
   have hbeq : (i == j) = false := beq_false_of_ne (by omega)
@@ -503,8 +458,8 @@ private theorem step_skip (g : Nat → Int) (j i : Nat) (s : Int × Bool × Int)
 
 private theorem trackerFold_phase1 (g : Nat → Int) (j : Nat) (e₀ d₀ : Int) (f₀ : Bool)
     (k : Nat) (hk : k ≤ j) :
-    Nat.fold k (fun i _ s => trackerStepP g j i s) (e₀, f₀, d₀) =
-    (Nat.fold k (fun i _ e => max e (intAbs (g i))) e₀, f₀, d₀) := by
+    Nat.fold k (fun i _ s => trackerStepP g j i s) (e₀, d₀, f₀) =
+    (Nat.fold k (fun i _ e => max e (intAbs (g i))) e₀, d₀, f₀) := by
   induction k with
   | zero => simp [Nat.fold_zero]
   | succ m ih =>
@@ -520,8 +475,8 @@ private theorem running_max_eq (g : Nat → Int) (e₀ : Int) (he : 0 ≤ e₀) 
 
 private theorem trackerFold_trim (g : Nat → Int) (j : Nat) (e₀ d₀ : Int) (f₀ : Bool)
     (n : Nat) (hn : n ≥ j + 1) :
-    Nat.fold n (fun i _ s => trackerStepP g j i s) (e₀, f₀, d₀) =
-    Nat.fold (j + 1) (fun i _ s => trackerStepP g j i s) (e₀, f₀, d₀) := by
+    Nat.fold n (fun i _ s => trackerStepP g j i s) (e₀, d₀, f₀) =
+    Nat.fold (j + 1) (fun i _ s => trackerStepP g j i s) (e₀, d₀, f₀) := by
   induction n with
   | zero => omega
   | succ k ih =>
@@ -532,9 +487,9 @@ private theorem trackerFold_trim (g : Nat → Int) (j : Nat) (e₀ d₀ : Int) (
 
 private theorem trackerFold_spec (g : Nat → Int) (j n : Nat) (e₀ d₀ : Int) (f₀ : Bool)
     (hj : j < n) (he : 0 ≤ e₀) :
-    let r := Nat.fold n (fun i _ s => trackerStepP g j i s) (e₀, f₀, d₀)
-    r.1 = max e₀ (foldMax g j) ∧ r.2.1 = false ∧
-    r.2.2 = (if f₀ then g j else min d₀ (g j)) := by
+    let r := Nat.fold n (fun i _ s => trackerStepP g j i s) (e₀, d₀, f₀)
+    r.1 = max e₀ (foldMax g j) ∧ r.2.1 = (if f₀ then g j else min d₀ (g j)) ∧
+    r.2.2 = false := by
   rw [trackerFold_trim g j e₀ d₀ f₀ n (by omega), Nat.fold_succ,
     trackerFold_phase1 g j e₀ d₀ f₀ j (Nat.le_refl j), step_diag g j _ d₀ f₀,
     running_max_eq g e₀ he j]
@@ -565,7 +520,7 @@ private theorem foldMax_eq_epsMaxCol (rotBytes : String) (entry : Nat → Nat �
 /-- Prod version of `psdColumnStep` for bridging to fold characterization. -/
 private def psdColumnStepProd (neighbors : Array Nat) (d : Nat)
     (entry : Nat → Nat → Int) (n : Nat) (c₁ c₂ c₃ : Int)
-    (state : PSDChunkResult) (j : Nat) (hj : j < n) : Int × Bool × Int :=
+    (state : PSDChunkResult) (j : Nat) (hj : j < n) : Int × Int × Bool :=
   let colStart := j * (j + 1) / 2
   let zCol : Array Int := .ofFn fun (i : Fin n) =>
     if i.val ≤ j then entry j i.val else 0
@@ -578,8 +533,8 @@ private def psdColumnStepProd (neighbors : Array Nat) (d : Nat)
     return s
   Id.run do
     let mut epsMax := state.epsMax
-    let mut first := state.first
     let mut minDiag := state.minDiag
+    let mut first := state.first
     for h : i in [:j+1] do
       have : i < zCol.size := by rw [Array.size_ofFn]; have := h.upper; simp at this; omega
       let pij := c₁ * zCol[i] - c₂ * mulAdjEntry neighbors bz d i + c₃ * colSum
@@ -589,7 +544,7 @@ private def psdColumnStepProd (neighbors : Array Nat) (d : Nat)
       else if i < j then
         let absPij := if pij >= 0 then pij else -pij
         if absPij > epsMax then epsMax := absPij
-    return (epsMax, first, minDiag)
+    return (epsMax, minDiag, first)
 
 /-- `psdColumnStepProd` equals `Nat.fold` with `trackerStepP` using `psdG`. -/
 private theorem psdColumnStepProd_eq_fold
@@ -599,15 +554,15 @@ private theorem psdColumnStepProd_eq_fold
       entry n c₁ c₂ c₃ state j hj =
     Nat.fold (j + 1) (fun i _ s => trackerStepP
       (psdG rotBytes entry n d c₁ c₂ c₃ j) j i s)
-      (state.epsMax, state.first, state.minDiag) := by
+      (state.epsMax, state.minDiag, state.first) := by
   -- Bridge forIn' (proven access) to forIn (! access), then apply tracker_3var_eq_fold.
   -- Step 1: Show psdColumnStepProd = the forIn-based do-block with psdG
   have h_to_forIn : psdColumnStepProd (decodeNeighbors rotBytes n d) d
       entry n c₁ c₂ c₃ state j hj =
     (Id.run do
       let mut epsMax := state.epsMax
-      let mut first := state.first
       let mut minDiag := state.minDiag
+      let mut first := state.first
       for i in [:j+1] do
         let pij := psdG rotBytes entry n d c₁ c₂ c₃ j i
         if i == j then
@@ -616,7 +571,7 @@ private theorem psdColumnStepProd_eq_fold
         else if i < j then
           let absPij := if pij >= 0 then pij else -pij
           if absPij > epsMax then epsMax := absPij
-      return (epsMax, first, minDiag)) := by
+      return (epsMax, minDiag, first)) := by
     unfold psdColumnStepProd
     simp only [Id.run, bind, pure]
     -- Bridge: show forIn' body with zCol[i] and colSum_proved
@@ -638,8 +593,9 @@ private theorem psdColumnStepProd_eq_fold
       apply range_forIn'_eq_forIn
       intro i hi s; congr 1; congr 1
       rw [getElem!_pos _ i (by rw [hzs]; have := hi.upper; simp at this; omega)]
-    -- Bridge main loop via range_forIn'_mprod_eq_forIn
-    apply range_forIn'_mprod_eq_forIn
+    -- Bridge main loop via range_forIn'_eq_forIn
+    refine congrArg (fun s : Int × Int × Bool => (s.1, s.2.1, s.2.2))
+      (range_forIn'_eq_forIn _ _ _ _ ?_)
     intro i hi r
     -- Unfold psdG to expose its internals, then match LHS
     unfold psdG
@@ -686,14 +642,14 @@ private theorem psdColumnStep_result
   show (psdColumnStepProd (decodeNeighbors rotBytes n d) d
       entry n c₁ c₂ c₃ state j hj).1 = _ ∧
     (psdColumnStepProd (decodeNeighbors rotBytes n d) d
-      entry n c₁ c₂ c₃ state j hj).2.2 = _ ∧
+      entry n c₁ c₂ c₃ state j hj).2.1 = _ ∧
     (psdColumnStepProd (decodeNeighbors rotBytes n d) d
-      entry n c₁ c₂ c₃ state j hj).2.1 = _
+      entry n c₁ c₂ c₃ state j hj).2.2 = _
   rw [psdColumnStepProd_eq_fold]
   -- Apply fold characterization (fold bound is j+1, so j < j+1 trivially)
   have hspec := trackerFold_spec (psdG rotBytes entry n d c₁ c₂ c₃ j) j (j + 1)
     state.epsMax state.minDiag state.first (by omega) he
-  obtain ⟨heps, hfirst, hmin⟩ := hspec
+  obtain ⟨heps, hmin, hfirst⟩ := hspec
   refine ⟨?_, ?_, hfirst⟩
   · -- epsMax: foldMax (psdG ...) j = epsMaxCol ... j
     rw [heps]; congr 1
@@ -718,7 +674,7 @@ private theorem stepFn_eq (rotBytes : String) (entry : Nat → Nat → Int) (n d
     (state : PSDChunkResult) (j : Nat) (hj : j < n) :
     stepFn rotBytes entry n d c₁ c₂ c₃ state j =
     psdColumnStep (decodeNeighbors rotBytes n d) d entry n c₁ c₂ c₃ state j hj := by
-  simp only [stepFn, dif_pos hj]
+  simp only [stepFn, dite_eq_left hj]
 
 /-- `psdColumnStep_result` restated with `stepFn` in the conclusion for `rw` matching. -/
 private theorem stepFn_result (rotBytes : String) (entry : Nat → Nat → Int) (n d : Nat) (c₁ c₂ c₃ : Int)
@@ -875,7 +831,7 @@ private theorem foldl_step_minDiag_mono
     have hf' : (stepFn rotBytes entry n d c₁ c₂ c₃ state j).first = false := hpsd.2.2
     have h1 := ih _ (fun j hj => hL j (List.mem_cons_of_mem _ hj)) he' hf'
     have h2 : (stepFn rotBytes entry n d c₁ c₂ c₃ state j).minDiag ≤ state.minDiag := by
-      rw [hpsd.2.1, if_neg (by rw [hf]; decide)]; exact Int.min_le_left _ _
+      rw [hpsd.2.1, ite_eq_right (by rw [hf]; decide)]; exact Int.min_le_left _ _
     exact Int.le_trans h1 h2
 
 /-- epsMax upper bound: fold over valid columns ≤ epsMaxVal n. -/
@@ -969,13 +925,13 @@ private theorem foldl_step_minDiag_ge
       rw [hpsd.2.1]
       cases hge with
       | inl hfirst =>
-        rw [if_pos (by rw [hfirst])]
+        rw [ite_eq_left (by rw [hfirst])]
         exact minDiagVal_le_pEntryPure _ _ _ _ _ _ _ x hx
       | inr hge' =>
         cases hfb : state.first with
-        | true => rw [if_pos rfl]; exact minDiagVal_le_pEntryPure _ _ _ _ _ _ _ x hx
+        | true => rw [ite_eq_left rfl]; exact minDiagVal_le_pEntryPure _ _ _ _ _ _ _ x hx
         | false =>
-          rw [if_neg (by decide)]
+          rw [ite_eq_right (by decide)]
           exact Int.le_min.mpr ⟨hge', minDiagVal_le_pEntryPure _ _ _ _ _ _ _ x hx⟩
     cases rest with
     | nil => simp [List.foldl]; exact hmin_ge

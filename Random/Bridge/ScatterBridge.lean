@@ -128,19 +128,19 @@ private theorem getD_set!_eq (arr : Array Int) (i : Nat) (v : Int) (j : Nat) :
   · have hjsib : j < (arr.setIfInBounds i v).size := hsz ▸ hj
     simp only [hjsib, hj, dite_true]
     by_cases hij : i = j
-    · rw [if_pos ⟨hij, hij ▸ hj⟩]
+    · rw [ite_eq_left ⟨hij, hij ▸ hj⟩]
       have hqj : (arr.setIfInBounds i v)[j]? = some v := by
-        rw [hq, if_pos hij, if_pos (hij ▸ hj)]
+        rw [hq, ite_eq_left hij, ite_eq_left (hij ▸ hj)]
       rw [Array.getElem?_eq_getElem hjsib] at hqj
       exact Option.some.inj hqj
-    · rw [if_neg (fun ⟨h, _⟩ => hij h)]
+    · rw [ite_eq_right (fun ⟨h, _⟩ => hij h)]
       have hqj : (arr.setIfInBounds i v)[j]? = arr[j]? := by
-        rw [hq, if_neg hij]
+        rw [hq, ite_eq_right hij]
       rw [Array.getElem?_eq_getElem hjsib, Array.getElem?_eq_getElem hj] at hqj
       exact Option.some.inj hqj
   · have hjsib : ¬(j < (arr.setIfInBounds i v).size) := hsz ▸ hj
     simp only [hjsib, hj, dite_false]
-    exact (if_neg (fun ⟨h1, h2⟩ => hj (h1 ▸ h2))).symm
+    exact (ite_eq_right (fun ⟨h1, h2⟩ => hj (h1 ▸ h2))).symm
 
 /-- `List.foldl` congruence: if step functions agree pointwise, folds agree. -/
 private theorem foldl_congr_fun {α β : Type} {f g : α → β → α} (l : List β) (init : α)
@@ -240,15 +240,15 @@ private theorem scatter_inner_getD (neighbors : Array Nat) (val : Int)
     rw [ih_val]
     -- Case split on whether tgt = w
     by_cases htw : tgt = w
-    · rw [if_pos ⟨htw, htgt⟩, if_pos (show neighbors.getD (offset + d) 0 = w from htw)]
+    · rw [ite_eq_left ⟨htw, htgt⟩, ite_eq_left (show neighbors.getD (offset + d) 0 = w from htw)]
       -- bz_mid.getD tgt 0 = bz.getD w 0 + count_d * val
       have ih_tgt : bz_mid.getD tgt 0 =
           bz.getD tgt 0 + (Nat.fold d (fun p _ acc => if neighbors.getD (offset + p) 0 = tgt then acc + 1 else acc) 0 : Int) * val := by
         rw [htw]; exact ih bz hw (fun p hp => htarget p (by omega))
       rw [ih_tgt, htw]
       rw [Int.add_mul]; omega
-    · rw [if_neg (fun ⟨h, _⟩ => htw h),
-          if_neg (show ¬(neighbors.getD (offset + d) 0 = w) from htw)]
+    · rw [ite_eq_right (fun ⟨h, _⟩ => htw h),
+          ite_eq_right (show ¬(neighbors.getD (offset + d) 0 = w) from htw)]
 
 /-- The `getD`-based scatter: equivalent to `scatterMulAdj` when indices are in-bounds. -/
 private def scatterGetD (neighbors : Array Nat) (zCol : Array Int) (n d nz : Nat) : Array Int :=
@@ -338,8 +338,8 @@ private theorem count_step (neighbors : Array Nat) (d offset v : Nat) :
     if neighbors.getD (offset + d) 0 = v then 1 else 0 := by
   rw [Nat.fold_succ]
   by_cases h : neighbors.getD (offset + d) 0 = v
-  · rw [if_pos h]; omega
-  · rw [if_neg h]; omega
+  · rw [ite_eq_left h]; omega
+  · rw [ite_eq_right h]; omega
 
 set_option maxHeartbeats 3200000 in
 /-- Regrouping: `∑_{p<d} f(N[offset+p])` equals `∑_{v<n} portCount * f(v)`. -/
@@ -363,18 +363,17 @@ private theorem fold_regroup_by_target (neighbors : Array Nat) (f : Nat → Int)
       (fun v => (Nat.fold d (fun p _ a => if neighbors.getD (offset + p) 0 = v then a + 1 else a) 0 : Int) * f v +
         (if neighbors.getD (offset + d) 0 = v then 1 else 0 : Int) * f v)
       0
-      (fun v _ => by dsimp only []; rw [count_step]; exact Int.add_mul _ _ _)]
+      (fun v _ => by rw [count_step]; exact Int.add_mul _ _ _)]
     rw [fold_add_distrib]
     congr 1
     rw [fold_congr_acc n
       (fun v => (if neighbors.getD (offset + d) 0 = v then 1 else 0 : Int) * f v)
       (fun v => if v = target then f target else 0) 0
       (fun v _ => by
-        dsimp only []
         by_cases h : neighbors.getD (offset + d) 0 = v
-        · rw [if_pos h, Int.one_mul, if_pos (show v = target from h ▸ rfl)]
+        · rw [ite_eq_left h, Int.one_mul, ite_eq_left (show v = target from h ▸ rfl)]
           exact congrArg f h.symm
-        · rw [if_neg h, Int.zero_mul, if_neg (show ¬(v = target) from fun hc => h (hc ▸ rfl))])]
+        · rw [ite_eq_right h, Int.zero_mul, ite_eq_right (show ¬(v = target) from fun hc => h (hc ▸ rfl))])]
     exact fold_ite_eq n target htarget (f target)
 
 /-- `w * d + p < n * d` from `w < n` and `p < d`. -/
@@ -396,7 +395,7 @@ private theorem gather_getD_eq_portCount_sum (neighbors : Array Nat) (z : Array 
     (fun v => (Nat.fold d (fun p _ (acc : Int) => if neighbors.getD (w * d + p) 0 = v then acc + 1 else acc) 0) * z.getD v 0)
     (fun v => (portCount neighbors d w v : Int) * z.getD v 0)
     0
-    (fun v _ => by dsimp only []; congr 1; exact count_fold_eq_portCount neighbors d w v)
+    (fun v _ => by congr 1; exact count_fold_eq_portCount neighbors d w v)
 
 /-! **Port count symmetry from involution** -/
 
@@ -416,7 +415,7 @@ private theorem fold_block_neq (d u v w : Nat) (huv : u ≠ v) (N : Array Nat) (
   intro m; induction m with
   | zero => intros; simp [Nat.fold_zero]
   | succ m ih =>
-    intro hm; rw [Nat.fold_succ, if_neg (fun ⟨h, _⟩ => huv h), Nat.add_zero]; exact ih (by omega)
+    intro hm; rw [Nat.fold_succ, ite_eq_right (fun ⟨h, _⟩ => huv h), Nat.add_zero]; exact ih (by omega)
 
 private theorem nested_all_zero : ∀ (n d v w : Nat) (N : Array Nat),
     (∀ u, u < n → u ≠ v) →
@@ -547,7 +546,6 @@ theorem checkInvolution_implies_neighborSymm (rotBytes : String) (n d : Nat)
       acc + (portCount N d w v : Int) * z.getD v 0)
     (fun v acc => acc + (portCount N d v w : Int) * z.getD v 0) 0
     (fun v hv acc => by
-      dsimp only []
       congr 1; congr 1
       exact_mod_cast portCount_symm N rotBytes n d w v hw hv rfl hall)
   rw [hsymm]
@@ -556,7 +554,7 @@ theorem checkInvolution_implies_neighborSymm (rotBytes : String) (n d : Nat)
   -- Step 3: tail terms vanish since z[v]=0 for v >= nz
   rw [fold_zero_terms (n - nz) _ (fun k =>
       (portCount N d (nz + k) w : Int) * z.getD (nz + k) 0)
-    (fun k _ => by dsimp only []; rw [hzero (nz + k) (by omega)]; simp)]
+    (fun k _ => by rw [hzero (nz + k) (by omega)]; simp)]
 
 /-- From `checkInvolution = true`, all neighbors are in-bounds. -/
 theorem checkInvolution_neighbor_lt' (rotBytes : String) (n d : Nat)

@@ -1,0 +1,29 @@
+The files in this directory marked "Adapted from Banthia (2026)", and `Defs.lean`, are modified
+copies of files from grh-bridge-lean (https://github.com/anotb/grh-bridge-lean) at commit
+ab0e816, directory ErdosGRH/Bridge/:
+
+    grh-bridge-lean: primes in arithmetic progressions, uniformly in the modulus, from GRH for
+    Dirichlet L-functions, with the hypothesis discharged by the Lean proof of GRH.
+    Copyright 2026 Rahil Banthia
+    Licensed under the Apache License, Version 2.0.
+
+grh-bridge-lean's NOTICE states that its EntireL.lean, Growth.lean and Defs.lean (the definitions
+entireL and regularL) contain modified code from lsernau/grh-lean @ 72fead1
+(https://github.com/lsernau/grh-lean), Copyright 2026 Anthropic, PBC, licensed under the Apache
+License, Version 2.0, and that grh-lean is "a rewriting of Levent Alpöge's Lean proof". It also
+records that some of those declarations adapt Mathlib (copyright the Mathlib authors, Apache
+License, Version 2.0): norm_regularL_le_linear adapts
+LSeries_tendsto_sub_mul_nhds_one_of_tendsto_sum_div_aux₃ (Mathlib/NumberTheory/LSeries/SumCoeff.lean);
+LSeriesHasSum_mul_vonMangoldt adapts ArithmeticFunction.vonMangoldt.eqOn_LFunctionResidueClassAux
+(Mathlib/NumberTheory/LSeries/PrimesInAP.lean); entireL_ne_zero adapts
+DirichletCharacter.continuousOn_neg_logDeriv_LFunctionTrivChar₁
+(Mathlib/NumberTheory/LSeries/DirichletContinuation.lean).
+
+Changes made here (2026): namespace ErdosGRH -> PrimeGap; files converted to Lean's module system
+and ported from Lean 4.35 to Lean 4.37.0 and Mathlib v4.37.0; the constant of the main bound made
+explicit (2880) in the statements of `engine`, `psi1_char_diff_bound` and
+`psi1R_residueClass_diff_bound`; `DirichletLNonvanishingRightOfHalf` defined in `Defs.lean`;
+everything after `psi1R_residueClass_diff_bound` in PsiAP.lean removed, along with the files that
+discharge GRH (aks supplies GRH through `AKS/Deps/GRH.lean`).
+
+`Gap.lean` is new.

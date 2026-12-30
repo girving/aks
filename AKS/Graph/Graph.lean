@@ -177,7 +177,7 @@ theorem RegularGraph.toGraph_target_eq {n d : ℕ} (G : RegularGraph n d) (hd : 
   show G.toGraph.src (G.toGraph.rot e) = (G.rot (rgVertex hd e, rgPort hd e)).1
   have hrot : G.toGraph.rot e = rgRot G hd e := by
     show (if hd' : 0 < d then rgRot G hd' e else _) = rgRot G hd e
-    rw [dif_pos hd]
+    rw [dite_eq_left hd]
   rw [hrot]; simp only [rgRot]
   -- G.toGraph.src (rgEncode result) = result.1
   -- Both .val are result.1.val * d + result.2.val) / d = result.1.val
@@ -223,15 +223,15 @@ theorem RegularGraph.toGraph_sum_target {n d : ℕ} (G : RegularGraph n d) (hd :
   · intro _ _; exact mem_univ _
   -- Backward: univ → filter
   · intro i _
-    exact mem_filter.mpr ⟨mem_univ _, Fin.ext (congr_arg Fin.val (rgVertex_encode hd (v, i)))⟩
+    exact (mem_filter (α := Fin G.toGraph.halfs)).mpr ⟨mem_univ _, Fin.ext (congr_arg Fin.val (rgVertex_encode hd (v, i)))⟩
   -- Left inverse: encode(v, port(e)) = e
   · intro e he
-    exact rgEncode_rgPort hd v e (congr_arg Fin.val (mem_filter.mp he).2)
+    exact rgEncode_rgPort hd v e (congr_arg Fin.val ((mem_filter (α := Fin G.toGraph.halfs)).mp he).2)
   -- Right inverse: port(encode(v, i)) = i
   · intro i _; exact rgPort_encode hd (v, i)
   -- Function agrees: target(e) = neighbor(v, port(e))
   · intro e he
-    have hv : e.val / d = v.val := congr_arg Fin.val (mem_filter.mp he).2
+    have hv : e.val / d = v.val := congr_arg Fin.val ((mem_filter (α := Fin G.toGraph.halfs)).mp he).2
     rw [G.toGraph_target_eq hd, show rgVertex hd e = v from Fin.ext hv]
 
 

@@ -9,7 +9,9 @@ module
   - `ComparatorNetwork.flip` — reverse wire order via `Fin.rev`
   - `bitonicCrossLayer k` — cross compare layer pairing (i, 2^(k+1)-1-i)
   - `bitonicMerge k` — recursive bitonic merge on 2^k wires
+  - `mergeStep k S` — run `S` on both halves, then merge them
   - `bitonicSort k` — recursive bitonic sort on 2^k wires
+  - `bitonicRuns a l` — merge `2^l` ascending runs of length `2^a`
 -/
 
 public import AKS.Sort.Defs
@@ -78,22 +80,28 @@ def bitonicCrossLayer (k : Nat) : ComparatorNetwork (2^(k+1)) :=
 
 /-! **Bitonic Sort** -/
 
-/-- Bitonic sort on `2^k` wires: recursively sort both halves ascending,
-    apply a cross compare layer to create bitonic halves, then merge each
-    half with `bitonicMerge`.
-    - k=0: empty (1 wire, already sorted)
-    - k+1: sort both halves, cross layer, merge both halves -/
+/-- Run `S` on both halves, then merge the two ascending halves: a cross compare layer creates
+    bitonic halves, and `bitonicMerge` sorts each half. -/
+def mergeStep (k : Nat) (S : ComparatorNetwork (2^k)) : ComparatorNetwork (2^(k+1)) :=
+  have h0 : 0 + 2^k ≤ 2^(k+1) := by rw [Nat.pow_succ]; omega
+  have h1 : 2^k + 2^k ≤ 2^(k+1) := by rw [Nat.pow_succ]; omega
+  let sortLeft := S.shiftEmbed (2^(k+1)) 0 h0
+  let sortRight := S.shiftEmbed (2^(k+1)) (2^k) h1
+  let cross := bitonicCrossLayer k
+  let mergeLeft := (bitonicMerge k).shiftEmbed (2^(k+1)) 0 h0
+  let mergeRight := (bitonicMerge k).shiftEmbed (2^(k+1)) (2^k) h1
+  ⟨sortLeft.comparators ++ sortRight.comparators ++
+   cross.comparators ++ mergeLeft.comparators ++ mergeRight.comparators⟩
+
+/-- Bitonic sort on `2^k` wires: recursively sort both halves ascending, then merge them. -/
 def bitonicSort : (k : Nat) → ComparatorNetwork (2^k)
   | 0 => ⟨[]⟩
-  | k + 1 =>
-    have h0 : 0 + 2^k ≤ 2^(k+1) := by rw [Nat.pow_succ]; omega
-    have h1 : 2^k + 2^k ≤ 2^(k+1) := by rw [Nat.pow_succ]; omega
-    let sortLeft := (bitonicSort k).shiftEmbed (2^(k+1)) 0 h0
-    let sortRight := (bitonicSort k).shiftEmbed (2^(k+1)) (2^k) h1
-    let cross := bitonicCrossLayer k
-    let mergeLeft := (bitonicMerge k).shiftEmbed (2^(k+1)) 0 h0
-    let mergeRight := (bitonicMerge k).shiftEmbed (2^(k+1)) (2^k) h1
-    ⟨sortLeft.comparators ++ sortRight.comparators ++
-     cross.comparators ++ mergeLeft.comparators ++ mergeRight.comparators⟩
+  | k + 1 => mergeStep k (bitonicSort k)
+
+/-- The last `l` levels of bitonic sort, which merge `2^l` consecutive ascending runs of
+    length `2^a`. -/
+def bitonicRuns (a : Nat) : (l : Nat) → ComparatorNetwork (2^(a+l))
+  | 0 => ⟨[]⟩
+  | l + 1 => mergeStep (a + l) (bitonicRuns a l)
 
 end

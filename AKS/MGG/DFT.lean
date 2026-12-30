@@ -139,7 +139,7 @@ theorem parseval_1d_complex (n : ℕ) (hn : n ≠ 0) (c : Fin n → ℂ) :
   -- Factor c(v)*conj(c(u)) out of α-sum, apply character orthogonality
   simp_rw [← Finset.mul_sum]
   simp_rw [fin_char_delta n hn, mul_ite, mul_zero,
-           Finset.sum_ite_eq' univ, Finset.mem_univ, if_true]
+           Finset.sum_ite_eq' univ, Finset.mem_univ, ite_true]
   -- Factor out n
   simp_rw [show ∀ v : Fin n, c v * starRingEnd ℂ (c v) * (↑n : ℂ) =
     ↑n * (c v * starRingEnd ℂ (c v)) from by intros; ring]
@@ -167,7 +167,7 @@ theorem plancherel_1d_complex (n : ℕ) (hn : n ≠ 0) (c d : Fin n → ℂ) :
   conv_lhs => arg 2; ext; rw [Finset.sum_comm]
   simp_rw [← Finset.mul_sum]
   simp_rw [fin_char_delta n hn, mul_ite, mul_zero,
-           Finset.sum_ite_eq' univ, Finset.mem_univ, if_true]
+           Finset.sum_ite_eq' univ, Finset.mem_univ, ite_true]
   simp_rw [show ∀ v : Fin n, c v * starRingEnd ℂ (d v) * (↑n : ℂ) =
     ↑n * (c v * starRingEnd ℂ (d v)) from by intros; ring]
   rw [← Finset.mul_sum]
@@ -258,7 +258,7 @@ theorem normSq_one_add_of_unit (z : ℂ) (hz : Complex.normSq z = 1) :
 /-- Real part of `ω^{-a}`: `re(ω^{-a}) = cos(2πa/n)`. -/
 theorem re_ω_neg (n : ℕ) (a : ℕ) :
     (ω n ^ (-(a : ℤ))).re = Real.cos (2 * π * ↑a / ↑n) := by
-  simp only [ω, zpow_neg, zpow_natCast, ← Complex.exp_nat_mul, ← Complex.exp_neg]
+  simp only [ω, zpow_neg, zpow_natCast, ← Complex.exp_natCast_mul, ← Complex.exp_neg]
   have h1 : -(↑a * (2 * ↑π * I / ↑n)) = ↑(-(2 * π * ↑a / ↑n)) * I := by
     push_cast; ring
   rw [h1, Complex.exp_mul_I, add_re, mul_re, I_re, I_im, Complex.cos_ofReal_re,
@@ -301,7 +301,7 @@ theorem mod_add_sub_round (a c n : ℕ) (hn : 0 < n) (ha : a < n) :
   by_cases h : a + c % n < n
   · rw [Nat.mod_eq_of_lt h, show a + c % n + n - c % n = a + n from by omega,
         Nat.add_mod_right, Nat.mod_eq_of_lt ha]
-  · push_neg at h
+  · push Not at h
     have hmod : (a + c % n) % n = a + c % n - n := by
       conv_lhs => rw [show a + c % n = (a + c % n - n) + n from by omega]
       rw [Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
@@ -412,7 +412,7 @@ theorem mod_sub_int_congr (n a c : ℕ) (hn : 0 < n) :
 theorem dft2d_comp_shear2 (n : ℕ) (hn : 0 < n) (g : Fin n → Fin n → ℝ) (α₁ α₂ : Fin n) :
     dft2d n (fun x y => g ⟨(x.val + 2 * y.val) % n, Nat.mod_lt _ hn⟩ y) α₁ α₂ =
     dft2d n g α₁ ⟨(α₂.val + n - (2 * α₁.val) % n) % n, Nat.mod_lt _ hn⟩ := by
-  haveI : NeZero n := ⟨by omega⟩
+  have : NeZero n := ⟨by omega⟩
   unfold dft2d; simp only []
   set β : Fin n := ⟨(α₂.val + n - (2 * α₁.val) % n) % n, Nat.mod_lt _ hn⟩
   -- Swap to ∑ v₂ ∑ v₁ so we can reindex v₁ for each fixed v₂
@@ -446,9 +446,9 @@ theorem dft2d_comp_shear2 (n : ℕ) (hn : 0 < n) (g : Fin n → Fin n → ℝ) (
   obtain ⟨d₂, hd₂⟩ := mod_sub_int_congr n α₂.val (2 * α₁.val) hn
   -- Massage to forms matching linear_combination
   have hm : (↑((v₁.val + (2 * v₂.val) % n) % n) : ℤ) - (↑v₁.val + 2 * ↑v₂.val) =
-      ↑n * d₁ := by convert hd₁ using 2
+      ↑n * d₁ := by convert hd₁ using 2; push_cast; rfl
   have hβ : (↑β.val : ℤ) - (↑α₂.val - 2 * ↑α₁.val) = ↑n * d₂ := by
-    convert hd₂ using 2
+    convert hd₂ using 2; push_cast; rfl
   exact ⟨↑α₁.val * d₁ + d₂ * ↑v₂.val, by linear_combination ↑α₁.val * hm + ↑v₂.val * hβ⟩
 
 /-- DFT of `g ∘ spatialShear₂ ∘ translate_e₁` has an extra phase factor `ω^{α₁}`.
@@ -458,7 +458,7 @@ theorem dft2d_comp_shear2_e1 (n : ℕ) (hn : 0 < n) (g : Fin n → Fin n → ℝ
     dft2d n (fun x y => g ⟨(x.val + 2 * y.val + 1) % n, Nat.mod_lt _ hn⟩ y) α₁ α₂ =
     ω n ^ (α₁.val : ℤ) *
     dft2d n g α₁ ⟨(α₂.val + n - (2 * α₁.val) % n) % n, Nat.mod_lt _ hn⟩ := by
-  haveI : NeZero n := ⟨by omega⟩
+  have : NeZero n := ⟨by omega⟩
   unfold dft2d; simp only []
   set β : Fin n := ⟨(α₂.val + n - (2 * α₁.val) % n) % n, Nat.mod_lt _ hn⟩
   -- Push ω^{α₁} into both sums on RHS, swap both sides to ∑v₂ ∑v₁
@@ -492,9 +492,9 @@ theorem dft2d_comp_shear2_e1 (n : ℕ) (hn : 0 < n) (g : Fin n → Fin n → ℝ
   obtain ⟨d₁, hd₁⟩ := nat_add_mod_mod_sub_dvd v₁.val (2 * v₂.val + 1) n
   obtain ⟨d₂, hd₂⟩ := mod_sub_int_congr n α₂.val (2 * α₁.val) hn
   have hm : (↑((v₁.val + (2 * v₂.val + 1) % n) % n) : ℤ) - (↑v₁.val + 2 * ↑v₂.val + 1) =
-      ↑n * d₁ := by convert hd₁ using 2
+      ↑n * d₁ := by convert hd₁ using 2; push_cast; ring
   have hβ : (↑β.val : ℤ) - (↑α₂.val - 2 * ↑α₁.val) = ↑n * d₂ := by
-    convert hd₂ using 2
+    convert hd₂ using 2; push_cast; rfl
   exact ⟨↑α₁.val * d₁ + d₂ * ↑v₂.val, by linear_combination ↑α₁.val * hm + ↑v₂.val * hβ⟩
 
 /-- DFT of `g ∘ spatialShear₁` equals `ĝ` at the dual-sheared frequency.
@@ -503,7 +503,7 @@ theorem dft2d_comp_shear2_e1 (n : ℕ) (hn : 0 < n) (g : Fin n → Fin n → ℝ
 theorem dft2d_comp_shear1 (n : ℕ) (hn : 0 < n) (g : Fin n → Fin n → ℝ) (α₁ α₂ : Fin n) :
     dft2d n (fun x y => g x ⟨(2 * x.val + y.val) % n, Nat.mod_lt _ hn⟩) α₁ α₂ =
     dft2d n g ⟨(α₁.val + n - (2 * α₂.val) % n) % n, Nat.mod_lt _ hn⟩ α₂ := by
-  haveI : NeZero n := ⟨by omega⟩
+  have : NeZero n := ⟨by omega⟩
   unfold dft2d; simp only []
   set γ : Fin n := ⟨(α₁.val + n - (2 * α₂.val) % n) % n, Nat.mod_lt _ hn⟩
   -- Here the shear is in the second coordinate, so reindex v₂ for each fixed v₁
@@ -528,9 +528,9 @@ theorem dft2d_comp_shear1 (n : ℕ) (hn : 0 < n) (g : Fin n → Fin n → ℝ) (
   obtain ⟨d₁, hd₁⟩ := nat_add_mod_mod_sub_dvd v₂.val (2 * v₁.val) n
   obtain ⟨d₂, hd₂⟩ := mod_sub_int_congr n α₁.val (2 * α₂.val) hn
   have hm : (↑((v₂.val + (2 * v₁.val) % n) % n) : ℤ) - (↑v₂.val + 2 * ↑v₁.val) =
-      ↑n * d₁ := by convert hd₁ using 2
+      ↑n * d₁ := by convert hd₁ using 2; push_cast; rfl
   have hγ : (↑γ.val : ℤ) - (↑α₁.val - 2 * ↑α₂.val) = ↑n * d₂ := by
-    convert hd₂ using 2
+    convert hd₂ using 2; push_cast; rfl
   exact ⟨↑α₂.val * d₁ + d₂ * ↑v₁.val, by linear_combination ↑α₂.val * hm + ↑v₁.val * hγ⟩
 
 /-- DFT shift for shear₁ + translate by e₂: `(x,y) ↦ (x, (2x+y+1)%n)`.
@@ -539,7 +539,7 @@ theorem dft2d_comp_shear1_e2 (n : ℕ) (hn : 0 < n) (g : Fin n → Fin n → ℝ
     dft2d n (fun x y => g x ⟨(2 * x.val + y.val + 1) % n, Nat.mod_lt _ hn⟩) α₁ α₂ =
     ω n ^ (α₂.val : ℤ) *
     dft2d n g ⟨(α₁.val + n - (2 * α₂.val) % n) % n, Nat.mod_lt _ hn⟩ α₂ := by
-  haveI : NeZero n := ⟨by omega⟩
+  have : NeZero n := ⟨by omega⟩
   unfold dft2d; simp only []
   set γ : Fin n := ⟨(α₁.val + n - (2 * α₂.val) % n) % n, Nat.mod_lt _ hn⟩
   -- Push ω^{α₂} into both sums on RHS
@@ -572,9 +572,9 @@ theorem dft2d_comp_shear1_e2 (n : ℕ) (hn : 0 < n) (g : Fin n → Fin n → ℝ
   obtain ⟨d₁, hd₁⟩ := nat_add_mod_mod_sub_dvd v₂.val (2 * v₁.val + 1) n
   obtain ⟨d₂, hd₂⟩ := mod_sub_int_congr n α₁.val (2 * α₂.val) hn
   have hm : (↑((v₂.val + (2 * v₁.val + 1) % n) % n) : ℤ) - (↑v₂.val + 2 * ↑v₁.val + 1) =
-      ↑n * d₁ := by convert hd₁ using 2
+      ↑n * d₁ := by convert hd₁ using 2; push_cast; ring
   have hγ : (↑γ.val : ℤ) - (↑α₁.val - 2 * ↑α₂.val) = ↑n * d₂ := by
-    convert hd₂ using 2
+    convert hd₂ using 2; push_cast; rfl
   exact ⟨↑α₂.val * d₁ + d₂ * ↑v₁.val, by linear_combination ↑α₂.val * hm + ↑v₁.val * hγ⟩
 
 

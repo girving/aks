@@ -49,7 +49,7 @@ theorem stranger_bound_zero (p : Params) (k : ℕ) (_ : 3 ≤ k)
   · -- Root bag: all items, but no strangers for j ≥ 1
     obtain ⟨hl0, hx0⟩ := hroot
     have hregs : (start k).regs b = univ := by
-      simp only [start]; rw [if_pos ⟨hl0, hx0⟩]
+      simp only [start]; rw [ite_eq_left ⟨hl0, hx0⟩]
     rw [hregs]
     -- For j ≥ 1, ancestor (j-1) has level 0 and idx 0 (= root).
     -- Every item is native to root, so Strange j r perm₀ = False.
@@ -68,7 +68,7 @@ theorem stranger_bound_zero (p : Params) (k : ℕ) (_ : 3 ≤ k)
       (capacity_nonneg p k 0 b.l)
   · -- Non-root bag: empty register set
     have hregs : (start k).regs b = ∅ := by
-      simp only [start]; rw [if_neg hroot]
+      simp only [start]; rw [ite_eq_right hroot]
     rw [hregs, Bag.strangers_empty]; simp only [Nat.cast_zero]
     exact mul_nonneg (mul_nonneg p.hγ_pos.le (pow_nonneg p.hε_pos.le _))
       (capacity_nonneg p k 0 b.l)
@@ -200,7 +200,7 @@ theorem stranger_bound_succ (p : Params) (k : ℕ) (hk : 10 ≤ k)
         (splitOf (b.left h)).toParent ∪ (splitOf (b.right h)).toParent
       else ∅) : ℚ) ≤ 2 * p.γ * p.ε ^ j * (p.A * cap) := by
     by_cases hlk : b.l < k
-    · rw [dif_pos hlk]
+    · rw [dite_eq_left hlk]
       -- Union bound on left + right kicks
       calc (b.strangers j perm
               ((splitOf (b.left hlk)).toParent ∪ (splitOf (b.right hlk)).toParent) : ℚ)
@@ -226,7 +226,7 @@ theorem stranger_bound_succ (p : Params) (k : ℕ) (hk : 10 ≤ k)
               exact add_le_add hl hr
         _ = 2 * p.γ * p.ε ^ j * (p.A * cap) := by
               rw [capacity_succ]; ring
-    · rw [dif_neg hlk, Bag.strangers_empty]; simp only [Nat.cast_zero]
+    · rw [dite_eq_right hlk, Bag.strangers_empty]; simp only [Nat.cast_zero]
       exact mul_nonneg
         (mul_nonneg (mul_nonneg (by norm_num : (0:ℚ) ≤ 2) p.hγ_pos.le) (pow_nonneg p.hε_pos.le _))
         (mul_nonneg hA_pos.le hcap_nn)
@@ -249,10 +249,10 @@ theorem stranger_bound_succ (p : Params) (k : ℕ) (hk : 10 ≤ k)
          else (splitOf b.parent).toRight) : ℚ) ≤
         p.γ * p.ε ^ (j - 1) * (cap / p.A) := by
       by_cases hl0 : b.l = 0
-      · rw [if_pos hl0, hfp_root hl0]
+      · rw [ite_eq_left hl0, hfp_root hl0]
         exact mul_nonneg (mul_nonneg p.hγ_pos.le (pow_nonneg p.hε_pos.le _))
           (div_nonneg hcap_nn hA_pos.le)
-      · rw [if_neg hl0]
+      · rw [ite_eq_right hl0]
         have hl1 : 1 ≤ b.l := by omega
         -- cap/A = capacity at parent level
         have hcap_parent : cap / p.A = capacity p k t (b.l - 1) := by
@@ -263,10 +263,10 @@ theorem stranger_bound_succ (p : Params) (k : ℕ) (hk : 10 ≤ k)
           field_simp [show p.A ≠ 0 from by linarith]; linarith
         rw [hcap_parent]
         by_cases he : b.x % 2 = 0
-        · rw [if_pos he]
+        · rw [ite_eq_left he]
           exact parent_stranger_j2_le p k perm₀ hperm t ih b hl1 j hj2 _
             Finset.subset_union_left
-        · rw [if_neg he]
+        · rw [ite_eq_right he]
           exact parent_stranger_j2_le p k perm₀ hperm t ih b hl1 j hj2 _
             Finset.subset_union_right
     -- Combine kick + parent via stranger_gt1_arith
@@ -299,7 +299,7 @@ theorem stranger_bound_succ (p : Params) (k : ℕ) (hk : 10 ≤ k)
          + p.γ / p.A
          + 1 / (8 * p.A ^ 3 - 2 * p.A)) * cap := by
       by_cases hl0 : b.l = 0
-      · rw [if_pos hl0, hfp_root hl0]
+      · rw [ite_eq_left hl0, hfp_root hl0]
         apply mul_nonneg _ hcap_nn
         have hε_pos := p.hε_pos
         have hγ_pos := p.hγ_pos
@@ -312,15 +312,15 @@ theorem stranger_bound_succ (p : Params) (k : ℕ) (hk : 10 ≤ k)
         have h4 : (0 : ℚ) ≤ 1 / (8 * p.A ^ 3 - 2 * p.A) := by positivity
         have h5 : (0 : ℚ) ≤ p.γ / p.A := by positivity
         linarith
-      · rw [if_neg hl0]
+      · rw [ite_eq_right hl0]
         have hl1 : 1 ≤ b.l := by omega
         by_cases he : b.x % 2 = 0
-        · rw [if_pos he]
+        · rw [ite_eq_left he]
           exact parent_stranger_eq1_le p k hk perm₀ hperm t ht ih b hl1 _
-            (by dsimp only; rw [if_pos he])
-        · rw [if_neg he]
+            (by dsimp only; rw [ite_eq_left he])
+        · rw [ite_eq_right he]
           exact parent_stranger_eq1_le p k hk perm₀ hperm t ht ih b hl1 _
-            (by dsimp only; rw [if_neg he])
+            (by dsimp only; rw [ite_eq_right he])
     -- Combine kick + parent via stranger_eq1_arith
     calc (b.strangers 1 perm (stageRegs splitOf b) : ℚ)
         ≤ ↑(b.strangers 1 perm

@@ -71,13 +71,13 @@ lemma comparator_preserves_countOnes {n : ℕ} (c : Comparator n) (v : Fin n →
       true_and, S, Finset.mem_insert, Finset.mem_singleton]
     constructor
     · intro ⟨hk, hval⟩
-      have hk' : k ≠ c.i ∧ k ≠ c.j := by push_neg at hk; exact hk
+      have hk' : k ≠ c.i ∧ k ≠ c.j := by push Not at hk; exact hk
       rw [comparator_affects_only_compared c v k hk'] at hval
-      exact ⟨by push_neg; exact hk', hval⟩
+      exact ⟨by push Not; exact hk', hval⟩
     · intro ⟨hk, hval⟩
-      have hk' : k ≠ c.i ∧ k ≠ c.j := by push_neg at hk; exact hk
+      have hk' : k ≠ c.i ∧ k ≠ c.j := by push Not at hk; exact hk
       rw [comparator_affects_only_compared c v k hk']
-      exact ⟨by push_neg; exact hk', hval⟩
+      exact ⟨by push Not; exact hk', hval⟩
   rw [hT_eq]
   suffices h : (S.filter (fun i => c.apply v i = true)).card =
                (S.filter (fun i => v i = true)).card by omega
@@ -123,7 +123,7 @@ lemma sortedVersion_monotone {n : ℕ} (v : Fin n → Bool) : Monotone (sortedVe
   by_cases h : n - countOnes v ≤ i.val
   · have hj : n - countOnes v ≤ j.val := le_trans h hij
     rw [decide_eq_true_eq.mpr h, decide_eq_true_eq.mpr hj]
-  · push_neg at h
+  · push Not at h
     rw [show decide (n - countOnes v ≤ i.val) = false from by simp; omega]
     exact Bool.false_le _
 
@@ -326,7 +326,7 @@ lemma Monotone.bool_pattern {n : ℕ} (w : Fin n → Bool) (hw : Monotone w) :
       intro ⟨j, hj⟩ hm
       simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hm
       simp only [Finset.mem_Iio, Fin.lt_def]
-      by_contra h_ge; push_neg at h_ge
+      by_contra h_ge; push Not at h_ge
       exact absurd (h_above ⟨j, hj⟩ h_ge) (by simp [hm])
     -- Card of false set ≤ card of Iio = i
     have := Finset.card_le_card h_sub

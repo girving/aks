@@ -186,7 +186,7 @@ theorem stageRegs_complete (pl : Placement k) (splitOf : Bag k → BagSplit k)
         have := c.hl; unfold Bag.parent; simp; omega
       refine ⟨c.parent, ?_⟩
       simp only [stageRegs, mem_union]
-      left; rw [dif_pos hpl]
+      left; rw [dite_eq_left hpl]
       by_cases heven : c.x % 2 = 0
       · rw [Bag.parent_left_eq c hcl' heven hpl]; exact mem_union_left _ hp
       · rw [Bag.parent_right_eq c hcl' heven hpl]; exact mem_union_right _ hp
@@ -195,14 +195,14 @@ theorem stageRegs_complete (pl : Placement k) (splitOf : Bag k → BagSplit k)
     · refine ⟨c.left hclk, ?_⟩
       simp only [stageRegs, mem_union]; right
       have h1 : ¬((c.left hclk).l = 0) := by show ¬(c.l + 1 = 0); omega
-      rw [if_neg h1, if_pos (Bag.left_x_mod c hclk), Bag.left_parent_eq]; exact hl
+      rw [ite_eq_right h1, ite_eq_left (Bag.left_x_mod c hclk), Bag.left_parent_eq]; exact hl
     · exact absurd ((hleaf c hclk).1 ▸ hl) (notMem_empty i)
   · -- toRight: goes to c.right via fromParent
     by_cases hclk : c.l < k
     · refine ⟨c.right hclk, ?_⟩
       simp only [stageRegs, mem_union]; right
       have h1 : ¬((c.right hclk).l = 0) := by show ¬(c.l + 1 = 0); omega
-      rw [if_neg h1, if_neg (Bag.right_x_mod c hclk), Bag.right_parent_eq]; exact hr
+      rw [ite_eq_right h1, ite_eq_right (Bag.right_x_mod c hclk), Bag.right_parent_eq]; exact hr
     · exact absurd ((hleaf c hclk).2 ▸ hr) (notMem_empty i)
 
 /-- If `x ∈ stageRegs splitOf b` and `x ∈ pl.regs c`, then `x` belongs to
@@ -221,18 +221,18 @@ private theorem stageRegs_mem_part (pl : Placement k) (splitOf : Bag k → BagSp
   rcases hx with hfc | hfp
   · -- fromChildren
     by_cases h : b.l < k
-    · rw [dif_pos h] at hfc
+    · rw [dite_eq_left h] at hfc
       rcases mem_union.mp hfc with hl | hr
       · left; rwa [src_eq _ (hsub_p _ hl)] at hl
       · left; rwa [src_eq _ (hsub_p _ hr)] at hr
-    · rw [dif_neg h] at hfc; exact absurd hfc (notMem_empty _)
+    · rw [dite_eq_right h] at hfc; exact absurd hfc (notMem_empty _)
   · -- fromParent
     by_cases h0 : b.l = 0
-    · rw [if_pos h0] at hfp; left; rwa [src_eq _ (hsub_p _ hfp)] at hfp
-    · rw [if_neg h0] at hfp
+    · rw [ite_eq_left h0] at hfp; left; rwa [src_eq _ (hsub_p _ hfp)] at hfp
+    · rw [ite_eq_right h0] at hfp
       by_cases he : b.x % 2 = 0
-      · rw [if_pos he] at hfp; right; left; rwa [src_eq _ (hsub_l _ hfp)] at hfp
-      · rw [if_neg he] at hfp; right; right; rwa [src_eq _ (hsub_r _ hfp)] at hfp
+      · rw [ite_eq_left he] at hfp; right; left; rwa [src_eq _ (hsub_l _ hfp)] at hfp
+      · rw [ite_eq_right he] at hfp; right; right; rwa [src_eq _ (hsub_r _ hfp)] at hfp
 
 /-- If `x ∈ (splitOf c).toParent` and `x ∈ stageRegs splitOf b`, then `b` is uniquely
     determined: `b = c` when `c` is root, `b = c.parent` otherwise. -/
@@ -251,27 +251,27 @@ private theorem toParent_dest (pl : Placement k) (splitOf : Bag k → BagSplit k
   rcases hxb with hfc | hfp
   · -- fromChildren: source is b.left or b.right = c, so b = c.parent
     by_cases h : b.l < k
-    · rw [dif_pos h] at hfc
+    · rw [dite_eq_left h] at hfc
       rcases mem_union.mp hfc with hl | hr
       · have heq := src_eq _ (hsub_p _ hl) -- b.left h = c
-        rw [if_neg (show ¬(c.l = 0) from by rw [← heq]; show ¬(b.l + 1 = 0); omega)]
+        rw [ite_eq_right (show ¬(c.l = 0) from by rw [← heq]; show ¬(b.l + 1 = 0); omega)]
         exact (heq ▸ Bag.left_parent_eq b h).symm
       · have heq := src_eq _ (hsub_p _ hr) -- b.right h = c
-        rw [if_neg (show ¬(c.l = 0) from by rw [← heq]; show ¬(b.l + 1 = 0); omega)]
+        rw [ite_eq_right (show ¬(c.l = 0) from by rw [← heq]; show ¬(b.l + 1 = 0); omega)]
         exact (heq ▸ Bag.right_parent_eq b h).symm
-    · rw [dif_neg h] at hfc; exact absurd hfc (notMem_empty _)
+    · rw [dite_eq_right h] at hfc; exact absurd hfc (notMem_empty _)
   · -- fromParent
     by_cases h0 : b.l = 0
-    · rw [if_pos h0] at hfp
+    · rw [ite_eq_left h0] at hfp
       have heq := src_eq _ (hsub_p _ hfp) -- b = c
-      rw [if_pos (show c.l = 0 from by rw [← heq]; exact h0)]
+      rw [ite_eq_left (show c.l = 0 from by rw [← heq]; exact h0)]
       exact heq
-    · rw [if_neg h0] at hfp
+    · rw [ite_eq_right h0] at hfp
       by_cases he : b.x % 2 = 0
-      · rw [if_pos he] at hfp
+      · rw [ite_eq_left he] at hfp
         have hxl : x ∈ (splitOf c).toLeft := by rwa [src_eq _ (hsub_l _ hfp)] at hfp
         exact absurd hxl (disjoint_left.mp (hdisj_pl c) hxp)
-      · rw [if_neg he] at hfp
+      · rw [ite_eq_right he] at hfp
         have hxr : x ∈ (splitOf c).toRight := by rwa [src_eq _ (hsub_r _ hfp)] at hfp
         exact absurd hxr (disjoint_left.mp (hdisj_pr c) hxp)
 
@@ -290,20 +290,20 @@ private theorem toLeft_dest (pl : Placement k) (splitOf : Bag k → BagSplit k)
   simp only [stageRegs, mem_union] at hxb
   rcases hxb with hfc | hfp
   · by_cases h : b.l < k
-    · rw [dif_pos h] at hfc
+    · rw [dite_eq_left h] at hfc
       rcases mem_union.mp hfc with hl | hr
       · exact absurd hxl (disjoint_left.mp (hdisj_pl c)
           (by rwa [src_eq _ (hsub_p _ hl)] at hl))
       · exact absurd hxl (disjoint_left.mp (hdisj_pl c)
           (by rwa [src_eq _ (hsub_p _ hr)] at hr))
-    · rw [dif_neg h] at hfc; exact absurd hfc (notMem_empty _)
+    · rw [dite_eq_right h] at hfc; exact absurd hfc (notMem_empty _)
   · by_cases h0 : b.l = 0
-    · rw [if_pos h0] at hfp
+    · rw [ite_eq_left h0] at hfp
       exact absurd hxl (disjoint_left.mp (hdisj_pl c)
         (by rwa [src_eq _ (hsub_p _ hfp)] at hfp))
-    · rw [if_neg h0] at hfp
+    · rw [ite_eq_right h0] at hfp
       by_cases he : b.x % 2 = 0
-      · rw [if_pos he] at hfp
+      · rw [ite_eq_left he] at hfp
         have heq := src_eq _ (hsub_l _ hfp) -- b.parent = c
         have hlev := congr_arg Bag.l heq
         have hidx := congr_arg Bag.x heq
@@ -311,7 +311,7 @@ private theorem toLeft_dest (pl : Placement k) (splitOf : Bag k → BagSplit k)
         have := b.hl
         exact ⟨by omega, Bag.ext (by show b.l = c.l + 1; omega)
                                    (by show b.x = 2 * c.x; omega)⟩
-      · rw [if_neg he] at hfp
+      · rw [ite_eq_right he] at hfp
         have hxr : x ∈ (splitOf c).toRight := by rwa [src_eq _ (hsub_r _ hfp)] at hfp
         exact absurd hxr (disjoint_left.mp (hdisj_lr c) hxl)
 
@@ -330,23 +330,23 @@ private theorem toRight_dest (pl : Placement k) (splitOf : Bag k → BagSplit k)
   simp only [stageRegs, mem_union] at hxb
   rcases hxb with hfc | hfp
   · by_cases h : b.l < k
-    · rw [dif_pos h] at hfc
+    · rw [dite_eq_left h] at hfc
       rcases mem_union.mp hfc with hl | hr
       · exact absurd hxr (disjoint_left.mp (hdisj_pr c)
           (by rwa [src_eq _ (hsub_p _ hl)] at hl))
       · exact absurd hxr (disjoint_left.mp (hdisj_pr c)
           (by rwa [src_eq _ (hsub_p _ hr)] at hr))
-    · rw [dif_neg h] at hfc; exact absurd hfc (notMem_empty _)
+    · rw [dite_eq_right h] at hfc; exact absurd hfc (notMem_empty _)
   · by_cases h0 : b.l = 0
-    · rw [if_pos h0] at hfp
+    · rw [ite_eq_left h0] at hfp
       exact absurd hxr (disjoint_left.mp (hdisj_pr c)
         (by rwa [src_eq _ (hsub_p _ hfp)] at hfp))
-    · rw [if_neg h0] at hfp
+    · rw [ite_eq_right h0] at hfp
       by_cases he : b.x % 2 = 0
-      · rw [if_pos he] at hfp
+      · rw [ite_eq_left he] at hfp
         have hxl : x ∈ (splitOf c).toLeft := by rwa [src_eq _ (hsub_l _ hfp)] at hfp
         exact absurd hxl (disjoint_left.mp ((hdisj_lr c).symm) hxr)
-      · rw [if_neg he] at hfp
+      · rw [ite_eq_right he] at hfp
         have heq := src_eq _ (hsub_r _ hfp) -- b.parent = c
         have hlev := congr_arg Bag.l heq
         have hidx := congr_arg Bag.x heq
@@ -393,9 +393,9 @@ def start (k : ℕ) : Placement k where
   disjoint a b hab := by
     by_cases ha : a.l = 0 ∧ a.x = 0 <;> by_cases hb : b.l = 0 ∧ b.x = 0
     · exact absurd (Bag.ext (by omega) (by omega)) hab
-    · rw [if_neg hb]; exact disjoint_bot_right
-    · rw [if_neg ha]; exact disjoint_bot_left
-    · rw [if_neg ha]; exact disjoint_bot_left
+    · rw [ite_eq_right hb]; exact disjoint_bot_right
+    · rw [ite_eq_right ha]; exact disjoint_bot_left
+    · rw [ite_eq_right ha]; exact disjoint_bot_left
   complete i := ⟨Bag.root k, by simp [Bag.root]⟩
 
 /-! **One Stage** -/

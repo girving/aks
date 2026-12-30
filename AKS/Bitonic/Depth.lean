@@ -9,7 +9,8 @@ module
   - `bitonicCrossLayer_depth_le`   : depth ≤ 1
   - `flip_depth_le`                : flipping preserves depth
   - `bitonicMerge_depth_le`        : depth ≤ k
-  - `bitonicSort_depth_le`         : depth ≤ k²
+  - `bitonicSort_depth_le`         : depth ≤ k (k + 1) / 2
+  - `bitonicRuns_depth_le`         : depth ≤ l a + l (l + 1) / 2
   - `bitonicSort_depth_clog`       : depth ≤ (Nat.clog 2 (2^k))²
 -/
 
@@ -27,7 +28,7 @@ theorem bitonicCompareLayer_isParallel (k : Nat) :
   simp only [bitonicCompareLayer, IsParallelLayer, List.pairwise_map]
   apply List.Pairwise.imp _ (List.nodup_finRange (2^k))
   intro i₁ i₂ hne
-  unfold Comparator.overlaps; push_neg
+  unfold Comparator.overlaps; push Not
   have h1 : i₁.val ≠ i₂.val := Fin.val_ne_of_ne hne
   exact ⟨by simp [Fin.ext_iff]; omega,
          by simp [Fin.ext_iff]; omega,
@@ -51,7 +52,7 @@ theorem bitonicCrossLayer_isParallel (k : Nat) :
   simp only [bitonicCrossLayer, IsParallelLayer, List.pairwise_map]
   apply List.Pairwise.imp _ (List.nodup_finRange (2^k))
   intro i₁ i₂ hne
-  unfold Comparator.overlaps; push_neg
+  unfold Comparator.overlaps; push Not
   have h1 : i₁.val ≠ i₂.val := Fin.val_ne_of_ne hne
   exact ⟨by simp [Fin.ext_iff]; omega,
          by simp [Fin.ext_iff]; have := i₁.isLt; have := i₂.isLt; rw [Nat.pow_succ]; omega,
@@ -100,20 +101,20 @@ lemma foldl_flip_eq {n : Nat} (cs : List (Comparator n))
       by_cases hji : j = c.i
       · -- j.rev = c'.j = c.i.rev: true
         have h1 : j.rev = c'.j := congr_arg Fin.rev hji
-        rw [if_pos h1]
+        rw [ite_eq_left h1]
         -- RHS: j ≠ c.j (since c.i < c.j), j = c.i
         have h2 : ¬(j = c.j) := fun h ↦ (Fin.ne_of_lt c.h) (hji ▸ h)
-        rw [if_neg h2, if_pos hji]
+        rw [ite_eq_right h2, ite_eq_left hji]
       · -- j.rev ≠ c'.j = c.i.rev
         have h1 : j.rev ≠ c'.j := fun h ↦ hji (Fin.rev_injective h)
-        rw [if_neg h1]
+        rw [ite_eq_right h1]
         by_cases hjj : j = c.j
         · -- j.rev = c'.i = c.j.rev: true
           have h2 : j.rev = c'.i := congr_arg Fin.rev hjj
-          rw [if_pos h2, if_pos hjj]
+          rw [ite_eq_left h2, ite_eq_left hjj]
         · -- j.rev ≠ c'.i = c.j.rev
           have h2 : j.rev ≠ c'.i := fun h ↦ hjj (Fin.rev_injective h)
-          rw [if_neg h2, if_neg hjj, if_neg hji, hwt j]
+          rw [ite_eq_right h2, ite_eq_right hjj, ite_eq_right hji, hwt j]
     -- Apply IH
     have step := ih (depthStep (wt₀, dm) c).1 (depthStep (wt, dm) c').1
       (depthStep (wt, dm) c').2 hwt_step
@@ -211,70 +212,95 @@ theorem bitonicMerge_depth_le : ∀ (k : Nat), (bitonicMerge k).depth ≤ k
 
 /-! **Sort Depth** -/
 
-/-- Bitonic sort has depth ≤ k². -/
-theorem bitonicSort_depth_le : ∀ (k : Nat), (bitonicSort k).depth ≤ k ^ 2
+/-- One merging level adds depth `k + 1`. -/
+theorem mergeStep_depth_le (k : Nat) (S : ComparatorNetwork (2^k)) :
+    (mergeStep k S).depth ≤ S.depth + (k + 1) := by
+  unfold mergeStep
+  have h0 : 0 + 2^k ≤ 2^(k+1) := by rw [Nat.pow_succ]; omega
+  have h1 : 2^k + 2^k ≤ 2^(k+1) := by rw [Nat.pow_succ]; omega
+  set sortLeft := S.shiftEmbed (2^(k+1)) 0 h0
+  set sortRight := S.shiftEmbed (2^(k+1)) (2^k) h1
+  set cross := bitonicCrossLayer k
+  set mergeLeft := (bitonicMerge k).shiftEmbed (2^(k+1)) 0 h0
+  set mergeRight := (bitonicMerge k).shiftEmbed (2^(k+1)) (2^k) h1
+  -- Regroup: (S ++ R ++ X ++ ML ++ MR) = (S ++ R) ++ (X ++ (ML ++ MR))
+  have h_assoc : sortLeft.comparators ++ sortRight.comparators ++
+      cross.comparators ++ mergeLeft.comparators ++ mergeRight.comparators =
+      (sortLeft.comparators ++ sortRight.comparators) ++
+      (cross.comparators ++ (mergeLeft.comparators ++ mergeRight.comparators)) := by
+    simp only [List.append_assoc]
+  -- Wire disjointness helper for left/right at offsets 0 and 2^k
+  have h_disj_sort : ∀ c₁ ∈ sortLeft.comparators, ∀ c₂ ∈ sortRight.comparators,
+      (c₁.i ≠ c₂.i ∧ c₁.i ≠ c₂.j) ∧ (c₁.j ≠ c₂.i ∧ c₁.j ≠ c₂.j) :=
+    fun c₁ hc₁ c₂ hc₂ ↦ by
+      have hl := shiftEmbed_wires_range S _ 0 h0 c₁ hc₁
+      have hr := shiftEmbed_wires_range S _ (2^k) h1 c₂ hc₂
+      exact ⟨⟨by intro h; have := congr_arg Fin.val h; omega,
+             by intro h; have := congr_arg Fin.val h; omega⟩,
+            ⟨by intro h; have := congr_arg Fin.val h; omega,
+             by intro h; have := congr_arg Fin.val h; omega⟩⟩
+  have h_disj_merge : ∀ c₁ ∈ mergeLeft.comparators, ∀ c₂ ∈ mergeRight.comparators,
+      (c₁.i ≠ c₂.i ∧ c₁.i ≠ c₂.j) ∧ (c₁.j ≠ c₂.i ∧ c₁.j ≠ c₂.j) :=
+    fun c₁ hc₁ c₂ hc₂ ↦ by
+      have hl := shiftEmbed_wires_range (bitonicMerge k) _ 0 h0 c₁ hc₁
+      have hr := shiftEmbed_wires_range (bitonicMerge k) _ (2^k) h1 c₂ hc₂
+      exact ⟨⟨by intro h; have := congr_arg Fin.val h; omega,
+             by intro h; have := congr_arg Fin.val h; omega⟩,
+            ⟨by intro h; have := congr_arg Fin.val h; omega,
+             by intro h; have := congr_arg Fin.val h; omega⟩⟩
+  calc (⟨sortLeft.comparators ++ sortRight.comparators ++
+          cross.comparators ++ mergeLeft.comparators ++ mergeRight.comparators⟩ :
+          ComparatorNetwork (2^(k+1))).depth
+      = (⟨(sortLeft.comparators ++ sortRight.comparators) ++
+          (cross.comparators ++ (mergeLeft.comparators ++ mergeRight.comparators))⟩ :
+          ComparatorNetwork (2^(k+1))).depth := by rw [h_assoc]
+    _ ≤ (⟨sortLeft.comparators ++ sortRight.comparators⟩ :
+          ComparatorNetwork (2^(k+1))).depth +
+        (⟨cross.comparators ++ (mergeLeft.comparators ++ mergeRight.comparators)⟩ :
+          ComparatorNetwork (2^(k+1))).depth :=
+        depth_append _ _
+    _ ≤ S.depth + (1 + k) := by
+        apply Nat.add_le_add
+        · exact depth_append_wire_disjoint sortLeft sortRight S.depth
+            (le_trans (depth_shiftEmbed_le _ _ _ _) le_rfl)
+            (le_trans (depth_shiftEmbed_le _ _ _ _) le_rfl)
+            h_disj_sort
+        · calc (⟨cross.comparators ++ (mergeLeft.comparators ++ mergeRight.comparators)⟩ :
+                  ComparatorNetwork (2^(k+1))).depth
+              ≤ cross.depth + (⟨mergeLeft.comparators ++ mergeRight.comparators⟩ :
+                  ComparatorNetwork (2^(k+1))).depth :=
+                depth_append _ _
+            _ ≤ 1 + k := Nat.add_le_add (bitonicCrossLayer_depth_le k)
+                (depth_append_wire_disjoint mergeLeft mergeRight k
+                  (le_trans (depth_shiftEmbed_le _ _ _ _) (bitonicMerge_depth_le k))
+                  (le_trans (depth_shiftEmbed_le _ _ _ _) (bitonicMerge_depth_le k))
+                  h_disj_merge)
+    _ = S.depth + (k + 1) := by omega
+
+/-- `bitonicRuns a l` has depth at most `(a + 1) + ... + (a + l)`. -/
+theorem bitonicRuns_depth_le (a : Nat) :
+    ∀ l : Nat, (bitonicRuns a l).depth ≤ l * a + l * (l + 1) / 2
+  | 0 => by simp [bitonicRuns, depth_nil]
+  | l + 1 => by
+    have h := mergeStep_depth_le (a + l) (bitonicRuns a l)
+    have ih := bitonicRuns_depth_le a l
+    have e : (l + 1) * (l + 1 + 1) / 2 = l * (l + 1) / 2 + (l + 1) := by
+      rw [show (l + 1) * (l + 1 + 1) = l * (l + 1) + (l + 1) * 2 by ring,
+        Nat.add_mul_div_right _ _ two_pos]
+    rw [e, Nat.add_one_mul]
+    change (mergeStep (a + l) (bitonicRuns a l)).depth ≤ _
+    omega
+
+/-- Bitonic sort has depth at most `k (k + 1) / 2`. -/
+theorem bitonicSort_depth_le : ∀ k : Nat, (bitonicSort k).depth ≤ k * (k + 1) / 2
   | 0 => by simp [bitonicSort, depth_nil]
   | k + 1 => by
-    unfold bitonicSort
-    have h0 : 0 + 2^k ≤ 2^(k+1) := by rw [Nat.pow_succ]; omega
-    have h1 : 2^k + 2^k ≤ 2^(k+1) := by rw [Nat.pow_succ]; omega
-    set sortLeft := (bitonicSort k).shiftEmbed (2^(k+1)) 0 h0
-    set sortRight := (bitonicSort k).shiftEmbed (2^(k+1)) (2^k) h1
-    set cross := bitonicCrossLayer k
-    set mergeLeft := (bitonicMerge k).shiftEmbed (2^(k+1)) 0 h0
-    set mergeRight := (bitonicMerge k).shiftEmbed (2^(k+1)) (2^k) h1
-    -- Regroup: (S ++ R ++ X ++ ML ++ MR) = (S ++ R) ++ (X ++ (ML ++ MR))
-    have h_assoc : sortLeft.comparators ++ sortRight.comparators ++
-        cross.comparators ++ mergeLeft.comparators ++ mergeRight.comparators =
-        (sortLeft.comparators ++ sortRight.comparators) ++
-        (cross.comparators ++ (mergeLeft.comparators ++ mergeRight.comparators)) := by
-      simp only [List.append_assoc]
-    -- Wire disjointness helper for left/right at offsets 0 and 2^k
-    have h_disj_sort : ∀ c₁ ∈ sortLeft.comparators, ∀ c₂ ∈ sortRight.comparators,
-        (c₁.i ≠ c₂.i ∧ c₁.i ≠ c₂.j) ∧ (c₁.j ≠ c₂.i ∧ c₁.j ≠ c₂.j) :=
-      fun c₁ hc₁ c₂ hc₂ ↦ by
-        have hl := shiftEmbed_wires_range (bitonicSort k) _ 0 h0 c₁ hc₁
-        have hr := shiftEmbed_wires_range (bitonicSort k) _ (2^k) h1 c₂ hc₂
-        exact ⟨⟨by intro h; have := congr_arg Fin.val h; omega,
-               by intro h; have := congr_arg Fin.val h; omega⟩,
-              ⟨by intro h; have := congr_arg Fin.val h; omega,
-               by intro h; have := congr_arg Fin.val h; omega⟩⟩
-    have h_disj_merge : ∀ c₁ ∈ mergeLeft.comparators, ∀ c₂ ∈ mergeRight.comparators,
-        (c₁.i ≠ c₂.i ∧ c₁.i ≠ c₂.j) ∧ (c₁.j ≠ c₂.i ∧ c₁.j ≠ c₂.j) :=
-      fun c₁ hc₁ c₂ hc₂ ↦ by
-        have hl := shiftEmbed_wires_range (bitonicMerge k) _ 0 h0 c₁ hc₁
-        have hr := shiftEmbed_wires_range (bitonicMerge k) _ (2^k) h1 c₂ hc₂
-        exact ⟨⟨by intro h; have := congr_arg Fin.val h; omega,
-               by intro h; have := congr_arg Fin.val h; omega⟩,
-              ⟨by intro h; have := congr_arg Fin.val h; omega,
-               by intro h; have := congr_arg Fin.val h; omega⟩⟩
-    calc (⟨sortLeft.comparators ++ sortRight.comparators ++
-            cross.comparators ++ mergeLeft.comparators ++ mergeRight.comparators⟩ :
-            ComparatorNetwork (2^(k+1))).depth
-        = (⟨(sortLeft.comparators ++ sortRight.comparators) ++
-            (cross.comparators ++ (mergeLeft.comparators ++ mergeRight.comparators))⟩ :
-            ComparatorNetwork (2^(k+1))).depth := by rw [h_assoc]
-      _ ≤ (⟨sortLeft.comparators ++ sortRight.comparators⟩ :
-            ComparatorNetwork (2^(k+1))).depth +
-          (⟨cross.comparators ++ (mergeLeft.comparators ++ mergeRight.comparators)⟩ :
-            ComparatorNetwork (2^(k+1))).depth :=
-          depth_append _ _
-      _ ≤ k ^ 2 + (1 + k) := by
-          apply Nat.add_le_add
-          · exact depth_append_wire_disjoint sortLeft sortRight (k ^ 2)
-              (le_trans (depth_shiftEmbed_le _ _ _ _) (bitonicSort_depth_le k))
-              (le_trans (depth_shiftEmbed_le _ _ _ _) (bitonicSort_depth_le k))
-              h_disj_sort
-          · calc (⟨cross.comparators ++ (mergeLeft.comparators ++ mergeRight.comparators)⟩ :
-                    ComparatorNetwork (2^(k+1))).depth
-                ≤ cross.depth + (⟨mergeLeft.comparators ++ mergeRight.comparators⟩ :
-                    ComparatorNetwork (2^(k+1))).depth :=
-                  depth_append _ _
-              _ ≤ 1 + k := Nat.add_le_add (bitonicCrossLayer_depth_le k)
-                  (depth_append_wire_disjoint mergeLeft mergeRight k
-                    (le_trans (depth_shiftEmbed_le _ _ _ _) (bitonicMerge_depth_le k))
-                    (le_trans (depth_shiftEmbed_le _ _ _ _) (bitonicMerge_depth_le k))
-                    h_disj_merge)
-      _ ≤ (k + 1) ^ 2 := by ring_nf; omega
+    have h := mergeStep_depth_le k (bitonicSort k)
+    have ih := bitonicSort_depth_le k
+    have e : (k + 1) * (k + 1 + 1) / 2 = k * (k + 1) / 2 + (k + 1) := by
+      rw [show (k + 1) * (k + 1 + 1) = k * (k + 1) + (k + 1) * 2 by ring,
+        Nat.add_mul_div_right _ _ two_pos]
+    rw [e]
+    exact h.trans (Nat.add_le_add_right ih _)
 
 end

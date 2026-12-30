@@ -86,9 +86,9 @@ theorem parent_stranger_eq1_le (p : Params) (k : ℕ) (hk : 10 ≤ k)
   have hS_mid : S ⊆ (split parent_regs (fringe p k t parent.l parent_regs.card)).toLeft ∪
       (split parent_regs (fringe p k t parent.l parent_regs.card)).toRight := by
     by_cases he : b.x % 2 = 0
-    · exact (show S ⊆ _ from by simp only [if_pos he] at hS_child; exact hS_child).trans
+    · exact (show S ⊆ _ from by simp only [ite_eq_left he] at hS_child; exact hS_child).trans
         Finset.subset_union_left
-    · exact (show S ⊆ _ from by simp only [if_neg he] at hS_child; exact hS_child).trans
+    · exact (show S ⊆ _ from by simp only [ite_eq_right he] at hS_child; exact hS_child).trans
         Finset.subset_union_right
 
   -- Positivity facts
@@ -294,7 +294,7 @@ theorem parent_stranger_eq1_le (p : Params) (k : ℕ) (hk : 10 ≤ k)
         by_contra h; rw [not_nonempty_iff_eq_empty] at h; simp [source3, h] at hsrc0
       -- f < C/2 (toLeft ∪ toRight nonempty)
       have hf_lt : f_val < parent_regs.card / 2 := by
-        by_contra hge; push_neg at hge
+        by_contra hge; push Not at hge
         have ⟨hl', hr'⟩ := split_leaf parent_regs f_val hge
         exact hS_ne.ne_empty (eq_empty_iff_forall_notMem.mpr fun r hr_S ↦ by
           have := hS_mid hr_S; rw [hl', hr', union_empty] at this; exact notMem_empty _ this)
@@ -352,11 +352,11 @@ theorem parent_stranger_eq1_le (p : Params) (k : ℕ) (hk : 10 ≤ k)
       by_cases he : b.x % 2 = 0
       · -- LEFT CHILD: S ⊆ toLeft, sibling values are HIGH
         have hS_left : S ⊆ (split parent_regs f_val).toLeft := by
-          simp only [if_pos he] at hS_child; exact hS_child
+          simp only [ite_eq_left he] at hS_child; exact hS_child
         -- b.hi = sibling.lo (left child's sibling starts where b ends)
         have hsib_lo : sibling.lo = b.hi := by
           show (b.sibling hl).lo = b.hi
-          simp only [Bag.lo, Bag.hi, Bag.size, Bag.sibling, if_pos he, Bag.right, Bag.parent]
+          simp only [Bag.lo, Bag.hi, Bag.size, Bag.sibling, ite_eq_left he, Bag.right, Bag.parent]
           have h1 : b.l - 1 + 1 = b.l := by omega
           have h2 : 2 * (b.x / 2) = b.x := by omega
           rw [h1]; congr 1; omega
@@ -433,7 +433,7 @@ theorem parent_stranger_eq1_le (p : Params) (k : ℕ) (hk : 10 ≤ k)
                   (by exact_mod_cast p.hε_pos.le)
             _ ≤ _ := le_add_of_nonneg_right (le_max_left 0 _)
         · -- Hard case: complement argument
-          push_neg at ha_le
+          push Not at ha_le
           have ha_below_lt : a_below < half_D := by omega
           have ha_below_le : (univ.filter (fun i : Fin n_local ↦ (u' i).val < sibling.lo)).card ≤ half_D := by
             omega
@@ -490,10 +490,10 @@ theorem parent_stranger_eq1_le (p : Params) (k : ℕ) (hk : 10 ≤ k)
             (by exact_mod_cast p.hε_lt) _ _ _ _ key hbn_le (hbn_le.trans ha_below_lt.le)
       · -- RIGHT CHILD: S ⊆ toRight, sibling values are LOW
         have hS_right : S ⊆ (split parent_regs f_val).toRight := by
-          simp only [if_neg he] at hS_child; exact hS_child
+          simp only [ite_eq_right he] at hS_child; exact hS_child
         have hsib_hi : sibling.hi = b.lo := by
           show (b.sibling hl).hi = b.lo
-          simp only [Bag.sibling, if_neg he, Bag.parent, Bag.left, Bag.lo, Bag.hi, Bag.size]
+          simp only [Bag.sibling, ite_eq_right he, Bag.parent, Bag.left, Bag.lo, Bag.hi, Bag.size]
           have h1 : b.l - 1 + 1 = b.l := by omega
           rw [h1]; congr 1; omega
         have hsrc3_le : source3.card ≤
@@ -552,7 +552,7 @@ theorem parent_stranger_eq1_le (p : Params) (k : ℕ) (hk : 10 ≤ k)
                 (by exact_mod_cast ha_le) (by exact_mod_cast p.hε_pos.le)
             _ ≤ _ := le_add_of_nonneg_right (le_max_left 0 _)
         · -- Hard case: complement argument (factored to right_child_hard_case)
-          push_neg at ha_le
+          push Not at ha_le
           have ha_above_lt : a_above < half_D := by omega
           exact right_child_hard_case rfl p.ε p.hε_pos p.hε_lt sep_local u' sibling.hi
             source3.card b_native a_below a_above hsrc3_le hbn_le ha_above_lt
@@ -683,7 +683,7 @@ theorem parent_stranger_eq1_le (p : Params) (k : ℕ) (hk : 10 ≤ k)
             _ ≤ _ := by
               apply mul_le_mul_of_nonneg_right _ hcap_nn; linarith
         · -- Hard: c_card > half_D, uses tree induction
-          push_neg at hc_le
+          push Not at hc_le
           -- half_D - b_native = (c_card - half_D) + s_card
           have hbn_nat : b_native = 2 * half_D - c_card - s_card := by omega
           have hdef : (↑half_D : ℚ) - ↑b_native = (↑c_card - ↑half_D) + ↑s_card := by
@@ -730,7 +730,7 @@ theorem parent_stranger_eq1_le (p : Params) (k : ℕ) (hk : 10 ≤ k)
               have hpar_active : (t + (b.l - 1)) % 2 = 0 := by
                 -- half_D > 0 → parent_regs nonempty → bagCard > 0 → parity must be right
                 by_contra hpar
-                push_neg at hpar
+                push Not at hpar
                 have h0 : bagCard p k t parent.l = 0 :=
                   bagCard_odd_eq_zero p k (by omega) t parent.l (by rwa [hparent_l])
                 have h1 : parent_regs.card = 0 :=
@@ -886,7 +886,7 @@ theorem parent_stranger_eq1_le (p : Params) (k : ℕ) (hk : 10 ≤ k)
                 -- Parent is active at level b.l - 1
                 have hpar_active' : (t + (b.l - 1)) % 2 = 0 := by
                   by_contra hpar
-                  push_neg at hpar
+                  push Not at hpar
                   have h0 : bagCard p k t parent.l = 0 :=
                     bagCard_odd_eq_zero p k (by omega) t parent.l (by rwa [hparent_l])
                   have h1 : parent_regs.card = 0 := by

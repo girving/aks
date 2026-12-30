@@ -348,13 +348,13 @@ theorem spectralGap_le_one {n d : ℕ} (G : RegularGraph n d) :
   · -- d = 0: walkCLM sends everything to 0
     have hW : G.walkCLM f = 0 := by
       ext v; simp [RegularGraph.walkCLM_apply]
-    simp only [ContinuousLinearMap.sub_apply, hW, zero_sub, norm_neg]
+    simp only [_root_.sub_apply, hW, zero_sub, norm_neg]
     exact meanCLM_apply_norm_le n f
   · -- d > 0: factor as W(f - Pf) using WP = P
     have hWP := walkCLM_comp_meanCLM G hd f
     calc ‖(G.walkCLM - meanCLM n) f‖
         = ‖G.walkCLM f - meanCLM n f‖ := by
-          simp [ContinuousLinearMap.sub_apply]
+          simp [_root_.sub_apply]
       _ = ‖G.walkCLM f - G.walkCLM (meanCLM n f)‖ := by rw [hWP]
       _ = ‖G.walkCLM (f - meanCLM n f)‖ := by rw [map_sub]
       _ ≤ ‖G.walkCLM‖ * ‖f - meanCLM n f‖ := G.walkCLM.le_opNorm _

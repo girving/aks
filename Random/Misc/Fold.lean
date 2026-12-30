@@ -178,15 +178,14 @@ theorem fold_sum_invol : ∀ (N : Nat) (σ : Nat → Nat) (f : Nat → Nat),
               σ (if k = σ N then σ N else σ k)) = k
         by_cases hkj : k = σ N
         · simp [hkj]
-        · rw [if_neg hkj]; have : σ k ≠ σ N := by
+        · rw [ite_eq_right hkj]; have : σ k ≠ σ N := by
             intro h; have := hinv k (by omega); rw [h, hσσN] at this; omega
-          rw [if_neg this]; exact hinv k (by omega)
+          rw [ite_eq_right this]; exact hinv k (by omega)
       have ih_val := ih σ2 f hσ2_bound hσ2_inv
       have hreplace := fold_sum_replace N (fun k => f (σ2 k)) (fun k => f (σ k)) (σ N) hj
-        (fun k _ hkj => by show f (if k = σ N then σ N else σ k) = f (σ k); rw [if_neg hkj])
-      dsimp only [] at hreplace
+        (fun k _ hkj => by show f (if k = σ N then σ N else σ k) = f (σ k); rw [ite_eq_right hkj])
       have h1 : σ2 (σ N) = σ N := by
-        show (if σ N = σ N then σ N else σ (σ N)) = σ N; rw [if_pos rfl]
+        show (if σ N = σ N then σ N else σ (σ N)) = σ N; rw [ite_eq_left rfl]
       rw [h1, hσσN] at hreplace
       omega
 

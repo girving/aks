@@ -136,8 +136,8 @@ private theorem pEntry_eq {n d : ℕ} (G : RegularGraph n d)
   set Z := certMatrixReal entry n
   set A := (↑d : ℝ) • adjMatrix G
   -- Expand matrix product
-  simp only [mul_apply, spectralMatrix]
-  simp only [add_apply, sub_apply, smul_apply, one_apply, Matrix.of_apply, smul_eq_mul]
+  simp only [Matrix.mul_apply, spectralMatrix]
+  simp only [Matrix.add_apply, Matrix.sub_apply, Matrix.smul_apply, Matrix.one_apply, Matrix.of_apply, smul_eq_mul]
   -- Distribute the sum
   simp_rw [add_mul, sub_mul]
   simp only [Finset.sum_add_distrib, Finset.sum_sub_distrib]
@@ -194,7 +194,7 @@ private theorem kEntry_eq {n d : ℕ} (G : RegularGraph n d)
     ↑(kEntryPure rotBytes entry n d c₁ c₂ c₃ i.val j.val) := by
   set Z := certMatrixReal entry n
   set M := spectralMatrix G (↑c₁ : ℝ) (↑c₂) (↑c₃)
-  rw [Matrix.mul_assoc, mul_apply]
+  rw [Matrix.mul_assoc, Matrix.mul_apply]
   -- Goal: ∑ k, (star Z) i k * (M * Z) k j = ↑(kEntryPure ...)
   show ∑ k : Fin n, (star Z) i k * (M * Z) k j =
     ↑(sumTo (fun k ↦ certEntryInt entry k i.val *
@@ -328,7 +328,7 @@ private theorem checkColumnNormBoundPure_spec
                   (↑(n - i) : Int) * zColNormPure entry n i)) := by
   -- Extract checkPerRow from the pure check
   unfold checkColumnNormBoundPure at hcnb
-  rw [if_neg (by simp [beq_iff_eq]; omega)] at hcnb
+  rw [ite_eq_right (by simp [beq_iff_eq]; omega)] at hcnb
   -- hcnb : checkPerRow entry n (epsMaxVal ...) (minDiagVal ... + epsMaxVal ...) n 0 0 = true
   -- Witness with epsMaxVal and minDiagVal
   set ε := epsMaxVal rotBytes entry n d c₁ c₂ c₃ n
@@ -437,7 +437,7 @@ theorem kRowDominant_implies_diagDominant
       simp only [ite_true, zero_add] at h
       rw [← h]
       apply Finset.sum_congr rfl
-      intro j hj; rw [if_neg (Finset.ne_of_mem_erase hj)]
+      intro j hj; rw [ite_eq_right (Finset.ne_of_mem_erase hj)]
     rw [herase_eq]
     -- Connect ∑ Fin n to sumTo
     rw [show ∑ j : Fin n, (if j = i then (0 : ℤ)
@@ -532,7 +532,7 @@ theorem congruence_diagDominant
     -- Helper: certEntryInt(k,col) = 0 when k > col (upper triangular)
     have hcert_zero : ∀ k col : ℕ, ¬(k ≤ col) →
         certEntryInt entry k col = 0 := by
-      intro k col hk; unfold certEntryInt; exact if_neg hk
+      intro k col hk; unfold certEntryInt; exact ite_eq_right hk
     -- Bound |∑_k Z[k,col]*P[k,row]| ≤ ε * S(col) when col < row
     have habs_bound : ∀ col row : ℕ, col < n → row < n → col < row →
         |∑ k : Fin n, certEntryInt entry k.val col *
@@ -766,12 +766,12 @@ theorem checker_implies_spectralMatrix_psd
     intro i j (hij : j < i)
     show certMatrixReal entry n i j = 0
     simp only [certMatrixReal, of_apply]
-    exact if_neg (by omega)
+    exact ite_eq_right (by omega)
   -- Step 2: Z has positive diagonal
   have hZ_pos : ∀ j : Fin n, 0 < Z j j :=
     certMatrix_posdiag n entry rotStr d c₁ c₂ c₃ hpsd
   -- Step 3: Z is invertible (det = ∏ diag > 0 → IsUnit)
-  have hZ_det : Z.det = ∏ i : Fin n, Z i i := det_of_upperTriangular hZ_tri
+  have hZ_det : Z.det = ∏ i : Fin n, Z i i := det_of_isUpperTriangular hZ_tri
   have hZ_det_pos : 0 < Z.det := hZ_det ▸ Finset.prod_pos (fun i _ ↦ hZ_pos i)
   have hZ_unit : IsUnit Z := by
     rw [isUnit_iff_isUnit_det]; exact IsUnit.mk0 _ (ne_of_gt hZ_det_pos)

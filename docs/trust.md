@@ -10,7 +10,7 @@ The top-level theorem `Random65536.gap` (and transitively `seiferas_sorting_netw
 propext, Classical.choice, Lean.ofReduceBool, Lean.trustCompiler, Quot.sound
 ```
 
-Verified at compile time by `AKS/Seiferas.lean`:
+Verified at compile time by `AKS/Axioms.lean`:
 ```lean
 #guard_msgs in #print axioms Random65536.gap
 ```

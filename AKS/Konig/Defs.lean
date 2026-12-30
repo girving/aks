@@ -131,21 +131,19 @@ theorem Graph.nthEdge_edgePort {n : ℕ} (G : Graph n) (v : Fin n) (e : Fin G.ha
 
 theorem Graph.edgePort_nthEdge {n : ℕ} (G : Graph n) (v : Fin n) (p : Fin (G.deg v)) :
     G.edgePort v (G.nthEdge v p) (G.nthEdge_src v p) = p := by
-  simp only [edgePort, nthEdge]
-  convert Equiv.symm_apply_apply _ p using 1
+  exact ((univ.filter (G.src · = v)).orderIsoOfFin rfl).symm_apply_apply p
 
 /-- The number of half-edges targeting `u` equals `G.deg u` (rotation bijection). -/
 theorem Graph.card_target_filter {n : ℕ} (G : Graph n) (u : Fin n) :
     (univ.filter (fun e ↦ G.target e = u)).card = G.deg u := by
-  simp only [Graph.target, Graph.deg]
+  show _ = (univ.filter (G.src · = u)).card
   apply Finset.card_nbij' G.rot G.rot
   · intro e he
-    simp only [mem_coe, mem_filter, mem_univ, true_and] at he ⊢
-    exact he
+    exact mem_coe.mpr (mem_filter.mpr ⟨mem_univ _, (mem_filter.mp (mem_coe.mp he)).2⟩)
   · intro e he
-    simp only [mem_coe, mem_filter, mem_univ, true_and] at he ⊢
+    refine mem_coe.mpr (mem_filter.mpr ⟨mem_univ _, ?_⟩)
     show G.src (G.rot (G.rot e)) = u
-    rw [G.rot_involution]; exact he
+    rw [G.rot_involution]; exact (mem_filter.mp (mem_coe.mp he)).2
   · intro e _; exact G.rot_involution e
   · intro e _; exact G.rot_involution e
 
@@ -188,7 +186,7 @@ private theorem Graph.ofGraphBwd_mem {m : ℕ} (G : Graph m) (Δ : ℕ)
     set e := G.nthEdge u ⟨q.val, hq⟩
     simp only [padEdges]
     set p := G.edgePort (G.target e) (G.rot e) rfl
-    rw [dif_pos p.isLt]
+    rw [dite_eq_left p.isLt]
     show G.target (G.nthEdge (G.target e) ⟨p.val, p.isLt⟩) = u
     conv_lhs => rw [show (⟨p.val, p.isLt⟩ : Fin (G.deg (G.target e))) = p from rfl,
       G.nthEdge_edgePort (G.target e) (G.rot e) rfl]
@@ -197,7 +195,7 @@ private theorem Graph.ofGraphBwd_mem {m : ℕ} (G : Graph m) (Δ : ℕ)
   · -- q ≥ deg u
     rename_i hq
     simp only [padEdges]
-    rw [dif_neg hq]
+    rw [dite_eq_right hq]
 
 /-- Key lemma: `edgePort` respects equality of half-edges. -/
 private theorem Graph.edgePort_congr {n : ℕ} (G : Graph n) (v : Fin n)
@@ -231,13 +229,13 @@ private theorem Graph.ofGraph_left_inv {m : ℕ} (G : Graph m) (Δ : ℕ)
     simp only [ofGraphFwd]
     set e := G.nthEdge u ⟨q.val, hq⟩
     set p := G.edgePort (G.target e) (G.rot e) rfl
-    rw [dif_pos p.isLt]
+    rw [dite_eq_left p.isLt]
     have ht : G.target (G.nthEdge (G.target e) ⟨p.val, p.isLt⟩) = u := by
       conv_lhs => rw [show (⟨p.val, p.isLt⟩ : Fin _) = p from rfl,
         G.nthEdge_edgePort (G.target e) (G.rot e) rfl]
       show G.src (G.rot (G.rot e)) = u
       rw [G.rot_involution]; exact G.nthEdge_src u _
-    rw [dif_pos ht]
+    rw [dite_eq_left ht]
     apply Fin.ext
     show (G.edgePort u (G.rot (G.nthEdge (G.target e) ⟨p.val, p.isLt⟩)) ht).val = q.val
     have key : G.rot (G.nthEdge (G.target e) ⟨p.val, p.isLt⟩) = G.nthEdge u ⟨q.val, hq⟩ := by
@@ -248,7 +246,7 @@ private theorem Graph.ofGraph_left_inv {m : ℕ} (G : Graph m) (Δ : ℕ)
   · -- q ≥ deg u: dummy
     rename_i hq
     simp only [ofGraphFwd]
-    rw [dif_neg hq]
+    rw [dite_eq_right hq]
 
 private theorem Graph.ofGraph_right_inv {m : ℕ} (G : Graph m) (Δ : ℕ)
     (h_ub : ∀ v, G.deg v ≤ Δ) (u v : Fin m) (p : Fin Δ)
@@ -259,13 +257,13 @@ private theorem Graph.ofGraph_right_inv {m : ℕ} (G : Graph m) (Δ : ℕ)
   split
   · -- p < deg v: real edge
     rename_i hp
-    rw [dif_pos hp] at hvp
-    rw [dif_pos hvp]
+    rw [dite_eq_left hp] at hvp
+    rw [dite_eq_left hvp]
     set e := G.nthEdge v ⟨p.val, hp⟩
     set q := G.edgePort u (G.rot e) hvp
     -- Show the result of ofGraphBwd applied to q
     show G.ofGraphBwd Δ h_ub u ⟨q.val, Nat.lt_of_lt_of_le q.isLt (h_ub u)⟩ = (v, p)
-    simp only [ofGraphBwd, dif_pos q.isLt]
+    simp only [ofGraphBwd, dite_eq_left q.isLt]
     -- nthEdge u q = rot(e)
     have hq_eq : G.nthEdge u ⟨q.val, q.isLt⟩ = G.rot e := by
       have : (⟨q.val, q.isLt⟩ : Fin (G.deg u)) = q := rfl
@@ -286,10 +284,10 @@ private theorem Graph.ofGraph_right_inv {m : ℕ} (G : Graph m) (Δ : ℕ)
     exact Fin.ext hport_val
   · -- p ≥ deg v: dummy
     rename_i hp
-    rw [dif_neg hp] at hvp
+    rw [dite_eq_right hp] at hvp
     subst hvp
     unfold ofGraphBwd
-    rw [dif_neg hp]
+    rw [dite_eq_right hp]
 
 /-- Build a Δ-regular bipartite multigraph from a general graph with max degree ≤ Δ.
     Real edges use `nthEdge`; dummy edges are self-loops (vertex `v` maps to itself). -/
@@ -314,13 +312,13 @@ noncomputable def RegBipartite.ofGraph {m : ℕ} (G : Graph m) (Δ : ℕ)
 theorem RegBipartite.ofGraph_real {m : ℕ} (G : Graph m) (Δ : ℕ)
     (h_ub : ∀ v, G.deg v ≤ Δ) (v : Fin m) (p : Fin Δ) (hp : p.val < G.deg v) :
     (RegBipartite.ofGraph G Δ h_ub).edges v p = G.target (G.nthEdge v ⟨p.val, hp⟩) := by
-  show G.padEdges Δ v p = _; simp only [Graph.padEdges, dif_pos hp]
+  show G.padEdges Δ v p = _; simp only [Graph.padEdges, dite_eq_left hp]
 
 /-- For dummy ports (p ≥ deg v), `ofGraph` returns `v` itself. -/
 theorem RegBipartite.ofGraph_dummy {m : ℕ} (G : Graph m) (Δ : ℕ)
     (h_ub : ∀ v, G.deg v ≤ Δ) (v : Fin m) (p : Fin Δ) (hp : ¬(p.val < G.deg v)) :
     (RegBipartite.ofGraph G Δ h_ub).edges v p = v := by
-  show G.padEdges Δ v p = _; simp only [Graph.padEdges, dif_neg hp]
+  show G.padEdges Δ v p = _; simp only [Graph.padEdges, dite_eq_right hp]
 
 /-- Every real half-edge of `G` appears in `ofGraph` at some port. -/
 theorem RegBipartite.ofGraph_covers {m : ℕ} (G : Graph m) (Δ : ℕ)
@@ -330,6 +328,6 @@ theorem RegBipartite.ofGraph_covers {m : ℕ} (G : Graph m) (Δ : ℕ)
   have hqΔ : q.val < Δ := Nat.lt_of_lt_of_le q.isLt (h_ub (G.src e))
   refine ⟨⟨q.val, hqΔ⟩, ?_⟩
   show G.padEdges Δ (G.src e) ⟨q.val, hqΔ⟩ = G.target e
-  simp only [Graph.padEdges, dif_pos q.isLt, hq]
+  simp only [Graph.padEdges, dite_eq_left q.isLt, hq]
 
 end

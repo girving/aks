@@ -80,7 +80,7 @@ theorem mod_add_sub_cancel (a c n : ℕ) (ha : a < n) (hc : c ≤ 2 * n) :
     rw [Nat.mod_eq_of_lt h1,
         show a + c + 2 * n - c = a + n + n from by omega,
         Nat.add_mod_right, Nat.add_mod_right, Nat.mod_eq_of_lt ha]
-  · push_neg at h1
+  · push Not at h1
     by_cases h2 : a + c < 2 * n
     · -- (a + c) % n = a + c - n, result = a + c - n + 2n - c = a + n
       have hmod : (a + c) % n = a + c - n := by
@@ -89,7 +89,7 @@ theorem mod_add_sub_cancel (a c n : ℕ) (ha : a < n) (hc : c ≤ 2 * n) :
       rw [hmod, show a + c - n + 2 * n - c = a + n from by omega,
           Nat.add_mod_right, Nat.mod_eq_of_lt ha]
     · -- (a + c) % n = a + c - 2n, result = a + c - 2n + 2n - c = a
-      push_neg at h2
+      push Not at h2
       have hmod : (a + c) % n = a + c - 2 * n := by
         conv_lhs => rw [show a + c = a + c - 2 * n + n + n from by omega]
         rw [Nat.add_mod_right, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
@@ -106,7 +106,7 @@ theorem mod_sub_add_cancel (a c n : ℕ) (ha : a < n) (hc : c ≤ 2 * n) :
         show a + 2 * n - c + c = a + 2 * n from by omega,
         show a + 2 * n = a + n + n from by omega,
         Nat.add_mod_right, Nat.add_mod_right, Nat.mod_eq_of_lt ha]
-  · push_neg at h1
+  · push Not at h1
     by_cases h2 : a + 2 * n - c < 2 * n
     · -- n ≤ a + 2n - c < 2n
       have hmod : (a + 2 * n - c) % n = a + 2 * n - c - n := by
@@ -115,7 +115,7 @@ theorem mod_sub_add_cancel (a c n : ℕ) (ha : a < n) (hc : c ≤ 2 * n) :
       rw [hmod, show a + 2 * n - c - n + c = a + n from by omega,
           Nat.add_mod_right, Nat.mod_eq_of_lt ha]
     · -- a + 2n - c ≥ 2n, so c ≤ a
-      push_neg at h2
+      push Not at h2
       have hmod : (a + 2 * n - c) % n = a + 2 * n - c - 2 * n := by
         conv_lhs => rw [show a + 2 * n - c = a + 2 * n - c - 2 * n + n + n from by omega]
         rw [Nat.add_mod_right, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]

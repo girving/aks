@@ -253,7 +253,7 @@ theorem contractDivisible_rot_of_rot {N d m : ℕ} (G : RegularGraph N d) (hm : 
     ext; exact hp
   -- Unfold, eliminate dite. simp reduces let-bindings and applies rewrites.
   unfold contractDivisible_rot
-  simp only [dif_neg hd, hfv, hpf, hrot]
+  simp only [dite_eq_right hd, hfv, hpf, hrot]
 
 theorem contractDivisible_rot_involution {N d m : ℕ} (G : RegularGraph N d)
     (hm : 0 < m) (hdvd : m ∣ N)
@@ -271,7 +271,7 @@ theorem contractDivisible_rot_involution {N d m : ℕ} (G : RegularGraph N d)
        ⟨r.1.val / m * d + r.2.val, Fin.pair_lt
           ⟨r.1.val / m, Nat.div_lt_of_lt_mul
             (by rw [Nat.mul_div_cancel' hdvd]; exact r.1.isLt)⟩ r.2⟩) := by
-    unfold contractDivisible_rot; rw [dif_neg hd]
+    unfold contractDivisible_rot; rw [dite_eq_right hd]
   rw [h_first]
   -- Name intermediate values
   set v := fiberVertex hm hdvd u ⟨jp.val / d, _⟩
@@ -313,8 +313,8 @@ theorem contractDivisible_neighbor_eq {N d m : ℕ} (G : RegularGraph N d)
   -- The LHS decodes port k*d+p into fiber position k and original port p.
   -- Unfold neighbor to expose .rot, then simp contractDivisible to reach contractDivisible_rot
   simp only [RegularGraph.neighbor, RegularGraph.contractDivisible, contractDivisible_rot]
-  rw [dif_neg (by omega : ¬d = 0)]
-  -- After dif_neg, the definition has let-bindings that decode the port.
+  rw [dite_eq_right (by omega : ¬d = 0)]
+  -- After dite_eq_right, the definition has let-bindings that decode the port.
   -- The key facts: (k*d+p)/d = k and (k*d+p)%d = p
   -- After beta-reduction, fiberVertex(u, k) feeds into G.rot, giving the same result.
   -- Use simp to reduce let-bindings and Fin arithmetic

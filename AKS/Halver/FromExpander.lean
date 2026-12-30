@@ -185,7 +185,7 @@ private lemma tanner_halver_contradiction {s m k : ℕ} {β : ℝ}
     have h2 : (0 : ℝ) ≤ ↑s + β ^ 2 * (↑m - ↑s) := by nlinarith [sq_nonneg β]
     linarith [mul_nonpos_of_nonpos_of_nonneg h1 h2]
   · -- βk < s < k ≤ m
-    push_neg at hsk
+    push Not at hsk
     have hsk' : (↑s : ℝ) < ↑k := by exact_mod_cast hsk
     -- From βk < s < k with k > 0: β < 1
     have hβ1 : β < 1 := by
@@ -266,7 +266,7 @@ private lemma general_epsilon_initial_halved {m d : ℕ} (G : RegularGraph m d)
     have h1 : (G.neighborSet T).card ≤ top_count := Finset.card_le_card hN_sub
     omega
   -- Tanner contradiction
-  by_contra h_contra; push_neg at h_contra
+  by_contra h_contra; push Not at h_contra
   rw [hs_eq] at h_contra
   have hT_pos : 0 < T.card := by
     rcases Nat.eq_zero_or_pos T.card with h0 | h0
@@ -309,7 +309,7 @@ private lemma general_epsilon_final_halved {m d : ℕ} (G : RegularGraph m d)
   simp only [Fintype.card_fin, Fintype.card_orderDual,
     show 2 * m / 2 = m from Nat.mul_div_cancel_left m (by omega)]
   intro k hk
-  simp_rw [rank_fin_od]
+  simp_rw [rank_fin_od, rank_fin_od_apply]
   -- Convert OrderDual filter to Fin filter via congr
   -- (Fin n)ᵒᵈ and Fin n have the same .val, so the filters have equal cards
   suffices h : ∀ s_val : ℕ,
@@ -388,7 +388,7 @@ private lemma general_epsilon_final_halved {m d : ℕ} (G : RegularGraph m d)
     have h1 : (G.neighborSet T).card ≤ bottom_count := Finset.card_le_card hN_sub
     omega
   -- Tanner contradiction
-  by_contra h_contra; push_neg at h_contra
+  by_contra h_contra; push Not at h_contra
   rw [hs_eq] at h_contra
   have hT_pos : 0 < T.card := by
     rcases Nat.eq_zero_or_pos T.card with h0 | h0
@@ -474,7 +474,7 @@ lemma konigLayer_isParallel {m d : ℕ} (G : RegularGraph m d)
   simp only [konigLayer, IsParallelLayer, List.pairwise_map]
   apply List.Pairwise.imp _ (List.nodup_finRange m)
   intro v₁ v₂ hne
-  unfold Comparator.overlaps; push_neg
+  unfold Comparator.overlaps; push Not
   have h_bot_ne : (G.neighbor v₁ (portOf v₁)).val ≠ (G.neighbor v₂ (portOf v₂)).val :=
     fun h ↦ hne (h_inj (Fin.ext h))
   exact ⟨by simp [Fin.ext_iff]; exact Fin.val_ne_of_ne hne,

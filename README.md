@@ -5,7 +5,7 @@
 A formal verification of the Ajtai–Komlós–Szemerédi (1983) `O(n log n)` sorting network
 construction in [Lean 4](https://lean-lang.org/) with
 [Mathlib](https://github.com/leanprover-community/mathlib4), using the Seiferas (2009)
-separator-based correctness proof and the Margulis–Gabber–Galil (1973/1981) expander.
+separator-based correctness proof and the Lubotzky–Phillips–Sarnak (1988) Ramanujan graphs.
 All code and proofs were written by Claude Code + Claude Opus 4.6, with extensive human
 hand-holding throughout.
 
@@ -21,11 +21,11 @@ theorem network_sorts (n : ℕ) : (network n).Sorts
 
 /-- Our network has `O(log n)` depth -/
 theorem network_depth_le (n : ℕ) :
-    (network n).depth ≤ 141 * 10 ^ 62 * Nat.clog 2 n
+    (network n).depth ≤ 72039 * Nat.clog 2 n
 
 /-- Our network has `O(n log n)` size -/
 theorem network_size_le (n : ℕ) :
-    (network n).size ≤ 705 * 10 ^ 61 * n * Nat.clog 2 n
+    (network n).size ≤ 36020 * n * Nat.clog 2 n
 ```
 
 The sorting network is a computable `def`, and the gate structure is computable in polylog parallel
@@ -33,7 +33,7 @@ depth ([NC](https://en.wikipedia.org/wiki/NC_(complexity))), though we do not ye
 
 ## Proof outline
 
-The construction follows three papers:
+The construction follows these papers:
 
 1. **Ajtai, Komlós, Szemerédi** (1983): the original construction showing that
    expander-based ε-halvers yield `O(log n)`-depth sorting networks.
@@ -42,41 +42,59 @@ The construction follows three papers:
    (γ,ε)-separators and a single potential function (stranger counting in a bag tree),
    giving a cleaner correctness proof.
 
-3. **Margulis** (1973) / **Gabber–Galil** (1981): an explicit 8-regular expander on
-   (ℤ/nℤ)² with spectral gap ≤ 5√2/8. We use this as the base expander, avoiding both
-   the zig-zag product's base certificate requirements and the heavy algebraic machinery
-   of Margulis/LPS Ramanujan graphs.
+3. **Lubotzky, Phillips, Sarnak** (1988): explicit `(p+1)`-regular Ramanujan graphs with
+   spectral gap `2√p/(p+1)`, the best possible. We use the Lean formalisation
+   [`LPS1988Ramanujan-Lean`](https://github.com/xliu2022/LPS1988Ramanujan-Lean), ported to
+   Lean 4.37.0 ([branch](https://github.com/girving/LPS1988Ramanujan-Lean/tree/lean-4.37.0)).
+
+4. **Margulis** (1973) / **Gabber–Galil** (1981): an explicit 8-regular expander on
+   (ℤ/nℤ)² with spectral gap ≤ 5√2/8, our original base expander.
 
 The key proof path is:
 
 ```
-MGG expander → repeated squaring → ε-halvers (via Tanner bound + expander mixing lemma)
+LPS Ramanujan graph → block halvers (sort runs, merge along edges, expander mixing)
     → (γ,ε)-separators (prefix-doubling) → bag-tree sorting → O(log n) depth
 ```
+
+The LPS bound and GRH come from large external Lean developments, which aks reaches only
+through [`AKS/Deps/`](AKS/Deps/). The earlier Margulis–Gabber–Galil path is still in the
+codebase, as the fallback for halvers with `ε < 1/800`.
 
 Batcher's bitonic sort ([`Bitonic/`](AKS/Bitonic/)) handles inputs smaller than 1024,
 and is used as a finish-up step after bag-tree sorting.
 
 ## Depth constants
 
-The depth bound is `(network n).depth ≤ C · ⌈log₂ n⌉` where C is a computable constant.
-The current value is astronomically large:
+The depth bound is `(network n).depth ≤ C · ⌈log₂ n⌉` where C is a computable constant:
 
 1. **6 March 2026**: C ≈ 1.41 × 10⁶⁴ (initial proof, unoptimised MGG path)
+2. **30 December 2026**: C = 72039 (LPS Ramanujan graphs and block halvers)
 
-The large constant comes from **repeated graph squaring**: the MGG expander has spectral
-gap ≤ 5√2/8 ≈ 0.884, which is too weak for direct use as a halver. We square the graph
-6 times to bring the gap below the ε threshold, producing a graph of degree
-8^(2⁶) = 8⁶⁴ ≈ 6.3 × 10⁵⁷. The halver depth scales with this degree.
-Better base expanders or tighter spectral bounds would dramatically reduce C.
+The first constant came from **repeated graph squaring**: the MGG expander has spectral
+gap ≤ 5√2/8 ≈ 0.884, too weak for direct use as a halver, so we squared it 6 times,
+giving degree 8⁶⁴ ≈ 6.3 × 10⁵⁷.
+
+The current constant uses the Lubotzky–Phillips–Sarnak (1988) Ramanujan graphs with
+`p = 113`, whose spectral gap `2√113/114 ≈ 0.19` needs no squaring, and a **block halver**:
+sort runs of `114 · J` wires, then merge them `4` times along the graph's edges. That
+gives a `1/800`-halver of depth `686` on every even number of wires. Separators with
+`γ = ε = 1/100` use `15` halver layers, and the bag tree takes `7` separator stages per level:
+`7 · 15 · 686 + 9 = 72039`.
+
+The LPS graphs need a prime `q ≡ 1 (mod 4)` near every size. We get one within a factor
+of `5/4` from the Generalized Riemann Hypothesis, which has a formal Lean proof
+([`riemann-hypothesis`](https://github.com/leanprover-community/riemann-hypothesis)),
+with explicit constants adapted from Banthia's
+[`grh-bridge-lean`](https://github.com/anotb/grh-bridge-lean), and 3,905 Lucas primality
+certificates below `2^96`.
 
 ## Contributions welcome
 
 There are several paths to improving the constant:
 
-- Better spectral gap bound for MGG (the 5√2/8 bound is loose)
-- Fewer squarings via a tighter Tanner bound or better ε parameters
-- Optimising the Seiferas parameters (γ, ε, ν, A)
+- Optimising the Seiferas parameters (γ, ε, ν, A), which now dominate the constant
+- Better halver parameters (degree, merge rounds, ε)
 - Paterson's (1990) construction achieves depth < 6100 log n; Seiferas claims ~49 log n
 
 Other extensions:
@@ -211,7 +229,7 @@ lake build AKS Random # Same as above, explicit
 ## Trusted codebase
 
 The core proof ([`AKS/`](AKS/)) depends only on Lean's standard axioms,
-as checked by `#guard_msgs in #print axioms` in [`AKS/Seiferas.lean`](AKS/Seiferas.lean).
+as checked by `#guard_msgs in #print axioms` in [`AKS/Axioms.lean`](AKS/Axioms.lean).
 
 [`Challenge.lean`](Challenge.lean) and [`challenge.json`](challenge.json) can be used to
 check the proof using [comparator](https://github.com/leanprover/comparator), which

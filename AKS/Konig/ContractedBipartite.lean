@@ -153,7 +153,7 @@ theorem botRegFwd_pos {N d m : ℕ} {G : RegularGraph N d}
       ⟨fiberIndex s (G.neighbor ((fiberSorted s v)[p.val / d]'hp) ⟨p.val % d, Nat.mod_lt _ hd_pos⟩) * d +
         (G.reversePort ((fiberSorted s v)[p.val / d]'hp) ⟨p.val % d, Nat.mod_lt _ hd_pos⟩).val,
        fiberIndex_fin_bound s Δ h_ub _ _⟩ := by
-  simp only [botRegFwd, dif_pos hp]
+  simp only [botRegFwd, dite_eq_left hp]
 
 theorem botRegFwd_neg {N d m : ℕ} {G : RegularGraph N d}
     {s : Fin N → Fin m} {Δ : ℕ}
@@ -161,7 +161,7 @@ theorem botRegFwd_neg {N d m : ℕ} {G : RegularGraph N d}
     {hd_pos : 0 < d} {v : Fin m} {p : Fin Δ}
     (hp : ¬(p.val / d < (fiberSorted s v).length)) :
     botRegFwd G s Δ h_ub hd_pos (v, p) = p := by
-  simp only [botRegFwd, dif_neg hp]
+  simp only [botRegFwd, dite_eq_right hp]
 
 theorem botRegBwd_pos {N d m : ℕ} {G : RegularGraph N d}
     {s : Fin N → Fin m} {Δ : ℕ}
@@ -175,7 +175,7 @@ theorem botRegBwd_pos {N d m : ℕ} {G : RegularGraph N d}
       let vp := G.rot (u', ⟨q.val % d, Nat.mod_lt _ hd_pos⟩)
       (s vp.1, ⟨fiberIndex s vp.1 * d + vp.2.val,
         fiberIndex_fin_bound s Δ h_ub _ _⟩) := by
-  simp only [botRegBwd, dif_pos hq]
+  simp only [botRegBwd, dite_eq_left hq]
 
 theorem botRegBwd_neg {N d m : ℕ} {G : RegularGraph N d}
     {s : Fin N → Fin m} {Δ : ℕ}
@@ -183,7 +183,7 @@ theorem botRegBwd_neg {N d m : ℕ} {G : RegularGraph N d}
     {hd_pos : 0 < d} {u : Fin m} {q : Fin Δ}
     (hq : ¬(q.val < (fiberSorted s u).length * d)) :
     botRegBwd G s Δ h_ub hd_pos u q = (u, q) := by
-  simp only [botRegBwd, dif_neg hq]
+  simp only [botRegBwd, dite_eq_right hq]
 
 
 /-- Roundtrip: `botRegFwd (botRegBwd u q) = q` in the real case. -/
@@ -193,7 +193,7 @@ private theorem botRegFwd_botRegBwd_real {N d m : ℕ} (G : RegularGraph N d)
     (hd_pos : 0 < d) (u : Fin m) (q : Fin Δ)
     (hq : q.val < (fiberSorted s u).length * d) :
     botRegFwd G s Δ h_ub hd_pos (botRegBwd G s Δ h_ub hd_pos u q) = q := by
-  simp only [botRegBwd, dif_pos hq, botRegFwd]
+  simp only [botRegBwd, dite_eq_left hq, botRegFwd]
   -- After unfolding both, goal has a dif from botRegFwd
   split
   · -- Real case: the botRegFwd condition holds
@@ -299,7 +299,7 @@ def contractedBipartite {N d m : ℕ} (G : RegularGraph N d)
               Nat.div_eq_of_lt vp.2.isLt]; omega
           have hmod : (idx * d + vp.2.val) % d = vp.2.val := by
             rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt vp.2.isLt]
-          rw [hdiv, hmod, dif_pos hidx_lt, dif_pos vp.2.isLt]
+          rw [hdiv, hmod, dite_eq_left hidx_lt, dite_eq_left vp.2.isLt]
           have h_get := fiberSorted_get_fiberIndex s vp.1
           conv_lhs => rw [show (List.get (fiberSorted s (s vp.1)) ⟨idx, hidx_lt⟩) =
             (fiberSorted s (s vp.1))[idx]'hidx_lt from List.get_eq_getElem ..]
@@ -314,7 +314,7 @@ def contractedBipartite {N d m : ℕ} (G : RegularGraph N d)
           rw [botRegBwd_neg hq]
           show contractedEdges G s Δ u q = u
           simp only [contractedEdges]
-          rw [dif_neg (by intro h; exact hq ((Nat.div_lt_iff_lt_mul hd_pos).mp h))]
+          rw [dite_eq_right (by intro h; exact hq ((Nat.div_lt_iff_lt_mul hd_pos).mp h))]
       · -- Obligation 3: LeftInvOn j i on filter (j(i(vp)) = vp)
         intro ⟨v, p⟩ hvp
         simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, true_and,
@@ -329,7 +329,7 @@ def contractedBipartite {N d m : ℕ} (G : RegularGraph N d)
             show s (G.neighbor v' port) = u
             have : contractedEdges G s Δ v p = u := hvp
             simp only [contractedEdges] at this
-            rw [dif_pos hp, dif_pos port.isLt] at this
+            rw [dite_eq_left hp, dite_eq_left port.isLt] at this
             exact this
           have h_real : fiberIndex s u' * d + (G.reversePort v' port).val <
               (fiberSorted s u).length * d := by
@@ -378,7 +378,7 @@ def contractedBipartite {N d m : ℕ} (G : RegularGraph N d)
           have hv_eq : v = u := by
             have : contractedEdges G s Δ v p = u := hvp
             simp only [contractedEdges] at this
-            rw [dif_neg (by exact hp)] at this
+            rw [dite_eq_right (by exact hp)] at this
             exact this
           subst hv_eq
           -- j(p) takes else branch since p not in real range
@@ -418,7 +418,7 @@ theorem contractedBipartite_covers {N d m : ℕ} (G : RegularGraph N d)
     rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt p₀.isLt]
   rw [hdiv, hmod]
   have hf : idx < (fiberSorted s (s u₀)).length := hidx_lt
-  rw [dif_pos hf, dif_pos p₀.isLt]
+  rw [dite_eq_left hf, dite_eq_left p₀.isLt]
   -- Need: fiber.get ⟨idx, hf⟩ = u₀
   have h_get : (fiberSorted s (s u₀)).get ⟨idx, hf⟩ = u₀ := by
     exact fiberSorted_get_fiberIndex s u₀

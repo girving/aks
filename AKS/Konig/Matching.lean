@@ -128,8 +128,8 @@ theorem mem_enumFunctions {n d : ℕ} (f : Fin n → Fin d) :
     funext i
     simp only
     by_cases h : i.val < n
-    · rw [dif_pos h]; congr 1
-    · rw [dif_neg h]; congr 1; ext; show n = i.val; omega
+    · rw [dite_eq_left h]; congr 1
+    · rw [dite_eq_right h]; congr 1; ext; show n = i.val; omega
 
 /-- Find an injective port assignment by scanning all functions. -/
 def findInjectivePort {m d : ℕ} (B : RegBipartite m d) :

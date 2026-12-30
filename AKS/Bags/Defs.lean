@@ -115,7 +115,7 @@ def Bag.ancestor (b : Bag k) (j : ℕ) : Bag k :=
     by_cases hjl : j ≤ b.l
     · exact Nat.div_lt_of_lt_mul (by
         rw [← pow_add, show j + (b.l - j) = b.l from by omega]; exact b.hx)
-    · push_neg at hjl
+    · push Not at hjl
       rw [Nat.sub_eq_zero_of_le hjl.le, pow_zero]
       have h1 : b.x < 2 ^ j :=
         Nat.lt_of_lt_of_le b.hx (Nat.pow_le_pow_right (by omega) hjl.le)
@@ -454,22 +454,22 @@ theorem Bag.sibling_ne (b : Bag k) (hl : 1 ≤ b.l) :
 /-- If b is a left child, its sibling is the right child of parent. -/
 theorem Bag.sibling_of_left (b : Bag k) (hl : 1 ≤ b.l) (heven : b.x % 2 = 0) :
     b.sibling hl = b.parent.right (by unfold Bag.parent; simp; have := b.hl; omega) := by
-  simp only [Bag.sibling, if_pos heven]
+  simp only [Bag.sibling, ite_eq_left heven]
 
 /-- If b is a right child, its sibling is the left child of parent. -/
 theorem Bag.sibling_of_right (b : Bag k) (hl : 1 ≤ b.l) (hodd : b.x % 2 ≠ 0) :
     b.sibling hl = b.parent.left (by unfold Bag.parent; simp; have := b.hl; omega) := by
-  simp only [Bag.sibling, if_neg hodd]
+  simp only [Bag.sibling, ite_eq_right hodd]
 
 /-- Sibling's x-coordinate when b is a left child (even x). -/
 theorem Bag.sibling_x_even (b : Bag k) (hl : 1 ≤ b.l) (heven : b.x % 2 = 0) :
     (b.sibling hl).x = b.x + 1 := by
-  simp only [Bag.sibling, if_pos heven, Bag.right, Bag.parent]; omega
+  simp only [Bag.sibling, ite_eq_left heven, Bag.right, Bag.parent]; omega
 
 /-- Sibling's x-coordinate when b is a right child (odd x). -/
 theorem Bag.sibling_x_odd (b : Bag k) (hl : 1 ≤ b.l) (hodd : b.x % 2 ≠ 0) :
     (b.sibling hl).x = b.x - 1 := by
-  simp only [Bag.sibling, if_neg hodd, Bag.left, Bag.parent]; omega
+  simp only [Bag.sibling, ite_eq_right hodd, Bag.left, Bag.parent]; omega
 
 /-- Sibling's native interval is disjoint from b's interval. -/
 theorem Bag.sibling_interval_disjoint (b : Bag k) (hl : 1 ≤ b.l) :
@@ -574,7 +574,7 @@ theorem Bag.one_strange_decomp (b : Bag k) (hl : 1 ≤ b.l)
     by_cases hne_parent : parent_idx ≠ b.x / 2
     · left; exact hne_parent
     · right
-      push_neg at hne_parent
+      push Not at hne_parent
       constructor
       · exact hne_parent
       · have hidx_range : idx = 2 * (b.x / 2) ∨ idx = 2 * (b.x / 2) + 1 := by

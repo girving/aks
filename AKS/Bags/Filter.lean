@@ -36,7 +36,7 @@ theorem comparator_card_filter {n : ℕ} {α : Type*} [LinearOrder α]
   · -- Both in S
     by_cases hle : v c.i ≤ v c.j
     · rw [c.apply_eq_of_le v hle]
-    · push_neg at hle
+    · push Not at hle
       have hsw : c.apply v = v ∘ ⇑(Equiv.swap c.i c.j) := by
         ext r; exact c.apply_eq_swap v hle r
       rw [hsw]
@@ -55,8 +55,8 @@ theorem comparator_card_filter {n : ℕ} {α : Type*} [LinearOrder α]
   · -- Both outside S: comparator doesn't affect S
     congr 1; apply filter_congr; intro r hr
     simp only [Comparator.apply,
-      if_neg (show r ≠ c.i from fun h ↦ hni (h ▸ hr)),
-      if_neg (show r ≠ c.j from fun h ↦ hnj (h ▸ hr))]
+      ite_eq_right (show r ≠ c.i from fun h ↦ hni (h ▸ hr)),
+      ite_eq_right (show r ≠ c.j from fun h ↦ hnj (h ▸ hr))]
 
 /-- A comparator network preserves filter cardinality for value predicates when
     every comparator has both positions in S or both outside. -/
@@ -96,13 +96,13 @@ theorem Comparator.apply_range_eq {n : ℕ} {α : Type*} [LinearOrder α]
     · subst hki; simp only [↓reduceIte] at hk
       by_cases hle : v c.i ≤ v c.j
       · rw [min_eq_left hle] at hk; exact ⟨c.i, hk⟩
-      · push_neg at hle; rw [min_eq_right hle.le] at hk; exact ⟨c.j, hk⟩
+      · push Not at hle; rw [min_eq_right hle.le] at hk; exact ⟨c.j, hk⟩
     · simp only [hki, ↓reduceIte] at hk
       by_cases hkj : k = c.j
       · subst hkj; simp only [↓reduceIte] at hk
         by_cases hle : v c.i ≤ v c.j
         · rw [max_eq_right hle] at hk; exact ⟨c.j, hk⟩
-        · push_neg at hle; rw [max_eq_left hle.le] at hk; exact ⟨c.i, hk⟩
+        · push Not at hle; rw [max_eq_left hle.le] at hk; exact ⟨c.i, hk⟩
       · simp only [hkj, ↓reduceIte] at hk; exact ⟨k, hk⟩
   · intro ⟨k, hk⟩
     by_cases hki : k = c.i
@@ -110,7 +110,7 @@ theorem Comparator.apply_range_eq {n : ℕ} {α : Type*} [LinearOrder α]
       by_cases hle : v c.i ≤ v c.j
       · use c.i; unfold Comparator.apply; subst hki
         simp only [min_eq_left hle]; exact hk
-      · push_neg at hle
+      · push Not at hle
         use c.j; unfold Comparator.apply; subst hki
         simp only [ne_of_gt c.h, ↓reduceIte, max_eq_left hle.le]; exact hk
     · by_cases hkj : k = c.j
@@ -118,7 +118,7 @@ theorem Comparator.apply_range_eq {n : ℕ} {α : Type*} [LinearOrder α]
         by_cases hle : v c.i ≤ v c.j
         · use c.j; unfold Comparator.apply; subst hkj
           simp only [ne_of_gt c.h, ↓reduceIte, max_eq_right hle]; exact hk
-        · push_neg at hle
+        · push Not at hle
           use c.i; unfold Comparator.apply; subst hkj
           simp only [min_eq_right hle.le]; exact hk
       · -- k is neither c.i nor c.j

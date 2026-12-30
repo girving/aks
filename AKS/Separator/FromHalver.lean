@@ -44,7 +44,7 @@ lemma non_last_chunk_endpoints_below {n : ℕ}
         _ = n := by rw [mul_comm]; exact h_exact
     omega
   by_cases hguard : k * C + 2 * H ≤ n
-  · rw [dif_pos hguard] at hc_chunk
+  · rw [dite_eq_left hguard] at hc_chunk
     simp only [applyHalverToSubinterval, ComparatorNetwork.shiftEmbed, List.mem_map] at hc_chunk
     obtain ⟨c₀, _, rfl⟩ := hc_chunk
     have hi₀ := c₀.i.isLt
@@ -56,7 +56,7 @@ lemma non_last_chunk_endpoints_below {n : ℕ}
     have hci : c₀.i.val < C := by have := hi₀; have := h2H_le_C; omega
     have hcj : c₀.j.val < C := by have := hj₀; have := h2H_le_C; omega
     exact ⟨by dsimp; omega, by dsimp; omega⟩
-  · rw [dif_neg hguard] at hc_chunk; simp at hc_chunk
+  · rw [dite_eq_right hguard] at hc_chunk; simp at hc_chunk
 
 /-- Non-crossing at boundary `n - C`: when `2^t ∣ n`, all `halverAtLevel` comparators
     have both endpoints `< n - C` or both `≥ n - C`. -/
@@ -82,7 +82,7 @@ lemma halverAtLevel_comparators_non_crossing_last {n : ℕ}
         _ = n := by rw [mul_comm]; exact h_exact
     omega
   by_cases hguard : k * C + 2 * H ≤ n
-  · rw [dif_pos hguard] at hc_chunk
+  · rw [dite_eq_left hguard] at hc_chunk
     simp only [ComparatorNetwork.shiftEmbed, List.mem_map] at hc_chunk
     obtain ⟨c₀, _, rfl⟩ := hc_chunk
     have hi₀ := c₀.i.isLt
@@ -99,7 +99,7 @@ lemma halverAtLevel_comparators_non_crossing_last {n : ℕ}
       have hci : c₀.i.val < C := by have := hi₀; have := h2H_le_C; omega
       have hcj : c₀.j.val < C := by have := hj₀; have := h2H_le_C; omega
       exact ⟨by dsimp; omega, by dsimp; omega⟩
-  · rw [dif_neg hguard] at hc_chunk; simp at hc_chunk
+  · rw [dite_eq_right hguard] at hc_chunk; simp at hc_chunk
 
 /-- Count of values `< k` at positions `< n - C` is preserved by `halverAtLevel`.
     Mirror of `halverAtLevel_chunk0_count_eq` for the last-chunk boundary. -/
@@ -169,7 +169,7 @@ lemma halverAtLevel_local_eq_last {n : ℕ}
       exact ⟨by intro heq; subst heq; omega, by intro heq; subst heq; omega⟩)
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
   have hguard : (2 ^ t - 1) * C + 2 * H ≤ n := by omega
-  rw [dif_pos hguard]
+  rw [dite_eq_left hguard]
   simp only [applyHalverToSubinterval]
   show ((halvers H).shiftEmbed n ((2 ^ t - 1) * C) hguard).exec w' pos = _
   have hoffset_le_pos : (2 ^ t - 1) * C ≤ pos.val := by omega
@@ -265,7 +265,7 @@ lemma halverAtLevel_near_outsider_le_final {n : ℕ}
         (fun i : Fin (2 * H) ↦ ⟨(n - C) + i.val, by have := i.isLt; omega⟩)
       · intro pos hpos
         simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, true_and] at hpos ⊢
-        rw [dif_pos hpos.1]
+        rw [dite_eq_left hpos.1]
         show n - k ≤ (u ⟨pos.val - (n - C), _⟩).val
         simp only [hu_def]
         have heq : (⟨(n - C) + (pos.val - (n - C)), (by omega)⟩ : Fin n) = pos := by
@@ -276,10 +276,10 @@ lemma halverAtLevel_near_outsider_le_final {n : ℕ}
         exact ⟨by omega, hi⟩
       · intro pos hpos
         simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, true_and] at hpos
-        ext; simp only [dif_pos hpos.1]
+        ext; simp only [dite_eq_left hpos.1]
         show (n - C) + (pos.val - (n - C)) = pos.val; omega
       · intro i _
-        ext; simp only [dif_pos (show n - C ≤ (n - C) + i.val from by omega)]
+        ext; simp only [dite_eq_left (show n - C ≤ (n - C) + i.val from by omega)]
         show (n - C) + i.val - (n - C) = i.val; omega
     -- a ≤ H
     have ha_le : (Finset.univ.filter (fun i : Fin (2 * H) ↦ n - k ≤ (u i).val)).card ≤ H := by
@@ -297,7 +297,7 @@ lemma halverAtLevel_near_outsider_le_final {n : ℕ}
       · -- forward
         intro pos hpos
         simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, true_and] at hpos ⊢
-        rw [dif_pos hpos.1]
+        rw [dite_eq_left hpos.1]
         refine ⟨by show pos.val - (n - C) < H; omega, ?_⟩
         -- Use halverAtLevel_local_eq_last
         have hlocal := halverAtLevel_local_eq_last (halvers := halvers) t h_pow_div w₁ pos hpos.1
@@ -323,11 +323,11 @@ lemma halverAtLevel_near_outsider_le_final {n : ℕ}
       · -- left inverse
         intro pos hpos
         simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, true_and] at hpos
-        ext; simp only [dif_pos hpos.1]
+        ext; simp only [dite_eq_left hpos.1]
         show (n - C) + (pos.val - (n - C)) = pos.val; omega
       · -- right inverse
         intro i _
-        ext; simp only [dif_pos (show n - C ≤ (n - C) + i.val from by omega)]
+        ext; simp only [dite_eq_left (show n - C ≤ (n - C) + i.val from by omega)]
         show (n - C) + i.val - (n - C) = i.val; omega
     -- Apply halver_injective_final_halved
     have hhalved := halver_injective_final_halved hhalver hε₁ u hu_inj (n - k) ha_le
@@ -368,7 +368,7 @@ lemma separator_halving_step_final {n : ℕ} {ε' ε₁ : ℝ} (t : ℕ)
   have hH_le_C : H ≤ C := Nat.div_le_self C 2
   show SepInitial (α := (Fin n)ᵒᵈ) _ _ _
   intro γ' hγ' hγ'_le
-  simp only [Fintype.card_orderDual, Fintype.card_fin, rank_fin_od]
+  simp only [Fintype.card_orderDual, Fintype.card_fin, rank_fin_od, rank_fin_od_apply]
   rw [floor_pow_half_eq_div n (t + 1), ← half_chunk_eq n t]
   set k := ⌊γ' * (n : ℝ)⌋₊ with hk_def
   have hk_le : k ≤ H := by
@@ -436,7 +436,7 @@ lemma separator_halving_step_final {n : ℕ} {ε' ε₁ : ℝ} (t : ℕ)
   have hsep_far : ((Finset.univ.filter (fun pos : Fin n ↦
       pos.val < n - C ∧ n - k ≤ (w₁ pos).val)).card : ℝ) ≤ ε' * γ' * ↑n := by
     have hfinal := (hsep v).2 γ' hγ' hγ'_le_t
-    simp only [Fintype.card_orderDual, Fintype.card_fin, rank_fin_od] at hfinal
+    simp only [Fintype.card_orderDual, Fintype.card_fin, rank_fin_od, rank_fin_od_apply] at hfinal
     rw [floor_pow_half_eq_div n t, ← hw₁_def, ← hk_def] at hfinal
     have hconv : (Finset.univ.filter (fun pos : (Fin n)ᵒᵈ ↦
         C ≤ n - 1 - (pos : Fin n).val ∧

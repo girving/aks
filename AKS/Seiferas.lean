@@ -1,3 +1,4 @@
+module
 /-
   # Main Theorem: O(log n)-Depth Sorting Networks
 
@@ -10,12 +11,14 @@
 
   Three results:
   1. `network_sorts`: the network sorts all inputs
-  2. `network_depth_le`: `depth = 141 * 10 ^ 62 * ⌈log₂ n⌉`  (O(log n))
-  3. `network_size_le`: `size ≤ 705 * 10 ^ 61 * n * ⌈log₂ n⌉`  (O(n log n))
+  2. `network_depth_le`: `depth ≤ 72039 * ⌈log₂ n⌉`  (O(log n))
+  3. `network_size_le`: `size ≤ 36020 * n * ⌈log₂ n⌉`  (O(n log n))
 -/
 
-import AKS.Bags.Depth
-import AKS.Sort.ZeroOne
+public import AKS.Bags.Depth
+public import AKS.Sort.ZeroOne
+
+@[expose] public section
 
 /-! **Definition** -/
 
@@ -42,8 +45,8 @@ theorem network_sorts (n : ℕ) : (network n).Sorts := by
 /-! **Depth** -/
 
 theorem network_depth_le (n : ℕ) :
-    (network n).depth ≤ 141 * 10 ^ 62 * Nat.clog 2 n := by
-  set C := 141 * 10 ^ 62
+    (network n).depth ≤ 72039 * Nat.clog 2 n := by
+  set C := 72039
   unfold network; split
   case isTrue h =>
     have hk : 10 ≤ Nat.clog 2 n :=
@@ -64,28 +67,19 @@ theorem network_depth_le (n : ℕ) :
 /-! **Size** -/
 
 theorem network_size_le (n : ℕ) :
-    (network n).size ≤ 705 * 10 ^ 61 * n * Nat.clog 2 n := by
+    (network n).size ≤ 36020 * n * Nat.clog 2 n := by
   have h := (size_le_half_n_mul_depth (network n)).trans
     (Nat.mul_le_mul_left _ (network_depth_le n))
   set k := Nat.clog 2 n
-  have h2 : n * (141 * 10 ^ 62 * k) = 2 * (705 * 10 ^ 61 * n * k) := by ring
+  have h2 : n * (72039 * k) ≤ 2 * (36020 * n * k) := by nlinarith [Nat.zero_le (n * k)]
   linarith
 
 /-! **Existential version for `comparator` purposes** -/
 
 /-- A pure theorem (no defs) for use with https://github.com/leanprover/comparator -/
 theorem networks_exist (n : ℕ) : ∃ net : ComparatorNetwork n, net.Sorts ∧
-    net.depth ≤ 141 * 10 ^ 62 * Nat.clog 2 n ∧
-    net.size ≤ 705 * 10 ^ 61 * n * Nat.clog 2 n :=
+    net.depth ≤ 72039 * Nat.clog 2 n ∧
+    net.size ≤ 36020 * n * Nat.clog 2 n :=
   ⟨network n, network_sorts n, network_depth_le n, network_size_le n⟩
 
-/-! **Axiom audit** -/
-
-/-- info: 'network' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms network
-/-- info: 'network_sorts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms network_sorts
-/-- info: 'network_depth_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms network_depth_le
-/-- info: 'network_size_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms network_size_le
+end

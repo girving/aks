@@ -391,7 +391,7 @@ theorem strict_diamond_pair_sum_le (n α₁ α₂ : ℕ) (hn : 3 ≤ n)
                   (by rw [hgt_s1i_r]; simp [h_s1i_f])]
             nlinarith [sq_nonneg (3 * √2 - 4)]
           · -- S₂ pair NOT both E → at least one S₂ is farther
-            push_neg at h_s2_eq
+            push Not at h_s2_eq
             by_cases h_s1_eq : zmodDist n s1.1 = zmodDist n α₁ ∧ zmodDist n s1i.1 = zmodDist n α₁
             · -- S₁ pair both E → S₂ pair both F
               obtain ⟨hs1e, hs1ie⟩ := h_s1_eq
@@ -420,7 +420,7 @@ theorem strict_diamond_pair_sum_le (n α₁ α₂ : ℕ) (hn : 3 ≤ n)
                     (by rw [hgt_s2i_r]; simp [h_s2i_f])]
               nlinarith [sq_nonneg (3 * √2 - 4)]
             · -- Neither pair both E. Each pair has at most 1 E (so at least 1 F).
-              push_neg at h_s1_eq
+              push Not at h_s1_eq
               -- S₂ pair: not both E, no closer → at least one F. pair ≤ 1 + √2/2.
               have hp1 : psiWeight n α₁ α₂ s2.1 s2.2 + psiWeight n α₁ α₂ s2i.1 s2i.2
                   ≤ 1 + √2 / 2 := by
@@ -589,7 +589,7 @@ theorem diamond_psi_bound (n α₁ α₂ : ℕ) (hn : 3 ≤ n)
       _ = pair₁ + pair₂ := by ring
       _ ≤ 5 * √2 / 2 := hsum
   · -- Cauchy-Schwarz case: pair_sum > 5√2/2
-    push_neg at hsum
+    push Not at hsum
     -- cos² ≤ 1 for excess cases
     have hcos_sq : c₁ ^ 2 + c₂ ^ 2 ≤ 1 :=
       diamond_excess_cos_sq_le_one n α₁ α₂ hn hα₁ hα₂ hne hdiam (by linarith)

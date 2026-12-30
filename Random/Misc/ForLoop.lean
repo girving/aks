@@ -150,17 +150,6 @@ theorem range_forIn'_eq_forIn {β : Type} (n : Nat) (init : β)
     simp only [Std.Legacy.Range.size, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one] at ha ⊢; exact ha)
   exact h a ha' b
 
-/-- Variant of `range_forIn'_eq_forIn` for 3-variable `MProd` accumulators
-    with the `match` wrapper that converts `MProd` to `Prod`. -/
-theorem range_forIn'_mprod_eq_forIn {n : Nat}
-    {α β γ : Type} (init : MProd α (MProd β γ))
-    (f : (i : Nat) → i ∈ [:n] → MProd α (MProd β γ) → Id (ForInStep (MProd α (MProd β γ))))
-    (g : Nat → MProd α (MProd β γ) → Id (ForInStep (MProd α (MProd β γ))))
-    (h : ∀ i (hi : i ∈ [:n]) b, f i hi b = g i b) :
-    (match forIn' (m := Id) [:n] init f with | ⟨a, b, c⟩ => (a, b, c)) =
-    (match forIn (m := Id) [:n] init g with | ⟨a, b, c⟩ => (a, b, c)) := by
-  have := range_forIn'_eq_forIn n init f g h; rw [this]
-
 
 /-! **Partition-fold equivalence** -/
 

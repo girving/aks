@@ -19,7 +19,7 @@ module
 -/
 
 public import Mathlib.Data.Real.Basic
-public import Mathlib.Data.Real.Sqrt
+public import Mathlib.Analysis.Real.Sqrt
 public import Mathlib.Tactic
 
 @[expose] public section
@@ -110,7 +110,7 @@ theorem rvw_reduced_ineq (α wh zh a : ℝ)
   have h1α_pos : 0 < 1 - α := by linarith [lt_of_le_of_ne hα_hi hα1]
   -- t² ≤ 2 (from constraint: (wh-αt)²≥0 and α(1-α)>0 force 2-t²≥0)
   have ht2 : t ^ 2 ≤ 2 := by
-    by_contra h; push_neg at h
+    by_contra h; push Not at h
     have h1 : 0 < α * (1 - α) := mul_pos hα_pos h1α_pos
     linarith [sq_nonneg (wh - α * t), mul_neg_of_pos_of_neg h1 (by linarith : 2 - t ^ 2 < 0)]
   -- f(1) ≥ 0: identity f(1) = α(1-α)t²(2-t²)
@@ -135,7 +135,7 @@ theorem rvw_reduced_ineq (α wh zh a : ℝ)
         Xh ^ 2 * ((wh + α * t) ^ 2 - α * (1 - α) * (2 - t ^ 2)) *
         (2 * α * (1 - α) - α * zh ^ 2 - (1 - α) * wh ^ 2) = 0 from by
         simp only [Xh, inner, t]; ring]
-  · push_neg at hf2
+  · push Not at hf2
     -- factor2 < 0: averaging gives wh²+α²t² ≤ α(1-α)(2-t²)
     have hsum : wh ^ 2 + α ^ 2 * t ^ 2 ≤ α * (1 - α) * (2 - t ^ 2) := by
       nlinarith [show (wh - α * t) ^ 2 + (wh + α * t) ^ 2 =
@@ -156,7 +156,7 @@ theorem rvw_reduced_ineq (α wh zh a : ℝ)
         Xh * (inner + 2 * α ^ 2 * Xh) from by ring,
         mul_nonneg hXh_pos.le (show 0 ≤ -(inner + 2 * α ^ 2 * Xh) from by linarith)]
     · -- Xh < 0, vertex ≤ 0: show c₁ ≥ 0
-      push_neg at hXh_pos
+      push Not at hXh_pos
       have hXh_neg : Xh < 0 := lt_of_le_of_ne hXh_pos hXh
       -- inner ≤ -2α² < 0 from averaging
       have hinner_neg : inner < 0 := by
@@ -192,7 +192,7 @@ private lemma concave_nonneg_of_endpoints (α β γ q M : ℝ)
       show 2 * M * (-α) * (M ^ 2 - q ^ 2) =
         2 * M * α * (q ^ 2 - M ^ 2) from by ring]
   by_contra h_neg
-  push_neg at h_neg
+  push Not at h_neg
   linarith [mul_neg_of_neg_of_pos h_neg (by linarith : (0 : ℝ) < 2 * M)]
 
 /-! **Boundary Reparameterization** -/
@@ -309,7 +309,7 @@ theorem rvw_cleared_ineq
           A * B * (p' + 2 * q' + r') ^ 2 ≥ 0 by
       by_cases hF : (A - p) * (C - r) ≤ (A + p) * (C + r)
       · exact h_wlog p q r h_refl_u h_refl_w h_cs_plus h_cs_minus hF
-      · push_neg at hF
+      · push Not at hF
         have h_neg := h_wlog (-p) (-q) (-r)
           (by rwa [abs_neg]) (by rwa [abs_neg])
           (by nlinarith [h_cs_minus]) (by nlinarith [h_cs_plus])

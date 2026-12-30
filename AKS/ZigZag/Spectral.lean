@@ -27,7 +27,7 @@ theorem clusterMeanCLM_idempotent {n₁ d₁ : ℕ} (hd₁ : 0 < d₁) :
     (clusterMeanCLM hd₁ : EuclideanSpace ℝ (Fin (n₁ * d₁)) →L[ℝ] _) *
     clusterMeanCLM hd₁ = clusterMeanCLM hd₁ := by
   ext f vk
-  simp only [ContinuousLinearMap.mul_apply, clusterMeanCLM_apply]
+  simp only [mul_apply_eq_comp, clusterMeanCLM_apply]
   simp
   field_simp
 
@@ -172,7 +172,7 @@ theorem withinCluster_comp_clusterMean {n₁ d₁ d₂ : ℕ}
     withinClusterCLM (n₁ := n₁) G₂ hd₁ * clusterMeanCLM hd₁ =
     clusterMeanCLM hd₁ := by
   ext f vk
-  simp only [ContinuousLinearMap.mul_apply, withinClusterCLM_apply,
+  simp only [mul_apply_eq_comp, withinClusterCLM_apply,
              clusterMeanCLM_apply]
   -- LHS: (∑ j, (∑ i, f (encode (cluster (encode (cluster vk) (G₂.neighbor ...))) i)) / d₁) / d₂
   -- cluster (encode v k) = v, so all inner sums equal (∑ i, f (encode (cluster vk) i)) / d₁
@@ -191,7 +191,7 @@ theorem clusterMean_comp_withinCluster {n₁ d₁ d₂ : ℕ}
     clusterMeanCLM hd₁ * withinClusterCLM (n₁ := n₁) G₂ hd₁ =
     clusterMeanCLM hd₁ := by
   ext f vk
-  simp only [ContinuousLinearMap.mul_apply, clusterMeanCLM_apply,
+  simp only [mul_apply_eq_comp, clusterMeanCLM_apply,
              withinClusterCLM_apply, cluster_encode, port_encode]
   -- LHS: (∑ i, (∑ j, f (encode (cluster vk) (G₂.neighbor i j))) / d₂) / d₁
   -- RHS: (∑ i, f (encode (cluster vk) i)) / d₁
@@ -261,8 +261,8 @@ theorem stepPermCLM_sq_eq_one {n₁ d₁ : ℕ}
     stepPermCLM G₁ hd₁ * stepPermCLM G₁ hd₁ =
     (1 : EuclideanSpace ℝ (Fin (n₁ * d₁)) →L[ℝ] _) := by
   ext f vk
-  simp only [ContinuousLinearMap.mul_apply, stepPermCLM_apply,
-             ContinuousLinearMap.one_apply, cluster_encode, port_encode]
+  simp only [mul_apply_eq_comp, stepPermCLM_apply,
+             one_apply_eq_self, cluster_encode, port_encode]
   -- After simplification: f (encode (rot (rot (cluster vk, port vk))).1 ...)
   rw [RegularGraph.rot_involution, encode_cluster_port]
 
@@ -335,7 +335,7 @@ theorem withinCluster_minus_clusterMean_cluster_action {n₁ d₁ d₂ : ℕ}
     (withinClusterCLM (n₁ := n₁) G₂ hd₁ - clusterMeanCLM (n₁ := n₁) hd₁) f (encode v k) =
     ((∑ j : Fin d₂, f.ofLp (encode v (G₂.neighbor k j))) / d₂) -
     ((∑ i : Fin d₁, f.ofLp (encode v i)) / d₁) := by
-  simp only [ContinuousLinearMap.sub_apply, WithLp.ofLp_sub, Pi.sub_apply,
+  simp only [_root_.sub_apply, WithLp.ofLp_sub, Pi.sub_apply,
              withinClusterCLM_apply, clusterMeanCLM_apply, cluster_encode, port_encode]
 
 
@@ -423,7 +423,7 @@ theorem hat_block_vanishes_on_complement {n₁ d₁ : ℕ}
     (h : clusterMeanCLM hd₁ f = 0) :
     (clusterMeanCLM (n₁ := n₁) hd₁ * stepPermCLM G₁ hd₁ * clusterMeanCLM (n₁ := n₁) hd₁ -
      meanCLM (n₁ * d₁)) f = 0 := by
-  simp only [ContinuousLinearMap.sub_apply, ContinuousLinearMap.mul_apply, h, map_zero]
+  simp only [_root_.sub_apply, mul_apply_eq_comp, h, map_zero]
   -- Goal: 0 - P f = 0; need P f = 0
   have hq : clusterQuotient hd₁ f = 0 := by
     have hlift := clusterMeanCLM_eq_lift_quotient hd₁ f
@@ -484,7 +484,7 @@ theorem clusterRestrict_action {n₁ d₁ d₂ : ℕ}
     clusterRestrict ((withinClusterCLM (n₁ := n₁) G₂ hd₁ - clusterMeanCLM (n₁ := n₁) hd₁) f) v =
     (G₂.walkCLM - meanCLM d₁) (clusterRestrict f v) := by
   apply PiLp.ext; intro k
-  simp only [clusterRestrict_apply, ContinuousLinearMap.sub_apply]
+  simp only [clusterRestrict_apply, _root_.sub_apply]
   exact withinCluster_minus_clusterMean_cluster_action G₂ hd₁ f v k
 
 /-- Norm squared decomposes over cluster restrictions. -/
@@ -567,7 +567,7 @@ theorem meanCLM_eq_clusterMean_comp {n₁ d₁ : ℕ} (hd₁ : 0 < d₁) :
     clusterMeanCLM hd₁ =
     meanCLM (n₁ * d₁) := by
   ext f vk
-  simp only [ContinuousLinearMap.mul_apply, meanCLM_apply, clusterMeanCLM_apply]
+  simp only [mul_apply_eq_comp, meanCLM_apply, clusterMeanCLM_apply]
   congr 1
   calc ∑ j, (∑ i, f.ofLp (encode (cluster hd₁ j) i)) / ↑d₁
       = (∑ j, ∑ i, f.ofLp (encode (cluster hd₁ j) i)) / ↑d₁ := by rw [← Finset.sum_div]
@@ -582,7 +582,7 @@ theorem clusterMean_comp_meanCLM {n₁ d₁ : ℕ} (hd₁ : 0 < d₁) :
     (meanCLM (n₁ * d₁) : EuclideanSpace ℝ (Fin (n₁ * d₁)) →L[ℝ] _) =
     meanCLM (n₁ * d₁) := by
   ext f vk
-  simp only [ContinuousLinearMap.mul_apply, clusterMeanCLM_apply, meanCLM_apply]
+  simp only [mul_apply_eq_comp, clusterMeanCLM_apply, meanCLM_apply]
   rw [Finset.sum_const, Finset.card_fin]
   simp
   field_simp
@@ -617,7 +617,7 @@ theorem hat_block_norm {n₁ d₁ : ℕ}
 
     -- (QSQ - P)f = (QSQ - P)(Qf) using Q² = Q and PQ = P
     have vanish_key : (Q * S * Q - P) f = (Q * S * Q - P) (Q f) := by
-      simp only [ContinuousLinearMap.sub_apply, ContinuousLinearMap.mul_apply]
+      simp only [_root_.sub_apply, mul_apply_eq_comp]
       congr 1
       · -- QS(Qf) = QS(Q(Qf)): rewrite inner Q f using Q² = Q
         congr 1; congr 1; exact (hQ_app f).symm
@@ -629,7 +629,7 @@ theorem hat_block_norm {n₁ d₁ : ℕ}
     -- On clusterLift(g): (QSQ - P)(clusterLift(g)) = clusterLift((W_{G₁} - meanCLM n₁)(g))
     have action_on_lift : (Q * S * Q - P) (clusterLift hd₁ g) =
         clusterLift hd₁ ((G₁.walkCLM - meanCLM n₁) g) := by
-      simp only [ContinuousLinearMap.sub_apply, ContinuousLinearMap.mul_apply]
+      simp only [_root_.sub_apply, mul_apply_eq_comp]
       rw [hat_block_on_lift, meanCLM_on_lift]
       apply PiLp.ext; intro vk
       simp only [clusterLift_apply, WithLp.ofLp_sub, Pi.sub_apply]
@@ -664,7 +664,7 @@ theorem stepPermCLM_comp_meanCLM {n₁ d₁ : ℕ}
     (meanCLM (n₁ * d₁) : EuclideanSpace ℝ (Fin (n₁ * d₁)) →L[ℝ] _) =
     meanCLM (n₁ * d₁) := by
   ext f vk
-  simp only [ContinuousLinearMap.mul_apply, stepPermCLM_apply, meanCLM_apply]
+  simp only [mul_apply_eq_comp, stepPermCLM_apply, meanCLM_apply]
 
 -- (moved meanCLM_eq_clusterMean_comp and clusterMean_comp_meanCLM before hat_block_norm)
 

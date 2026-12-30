@@ -145,7 +145,7 @@ theorem walkCLM_isSelfAdjoint {n d : ℕ} (G : RegularGraph n d) :
 theorem meanCLM_comp_walkCLM {n d : ℕ} (G : RegularGraph n d) (hd : 0 < d) :
     meanCLM n * G.walkCLM = (meanCLM n : EuclideanSpace ℝ (Fin n) →L[ℝ] _) := by
   ext f v
-  simp only [ContinuousLinearMap.mul_apply, meanCLM_apply, RegularGraph.walkCLM_apply]
+  simp only [mul_apply_eq_comp, meanCLM_apply, RegularGraph.walkCLM_apply]
   -- Goal: (∑ u, (∑ i, f(nbr u i)) / d) / n = (∑ u, f u) / n
   congr 1
   -- Pull /d out of the sum
@@ -174,7 +174,7 @@ def finPairEquiv {d : ℕ} (hd : 0 < d) : Fin d × Fin d ≃ Fin (d * d) where
 private theorem walkCLM_sq {n d : ℕ} (G : RegularGraph n d) :
     G.square.walkCLM = G.walkCLM * G.walkCLM := by
   ext f v
-  simp only [ContinuousLinearMap.mul_apply, RegularGraph.walkCLM_apply]
+  simp only [mul_apply_eq_comp, RegularGraph.walkCLM_apply]
   rcases Nat.eq_zero_or_pos d with rfl | hd
   · simp
   · -- Transform RHS: (∑ i, (∑ j, ...)/d) / d → (∑ i, ∑ j, ...) / (d*d)
@@ -253,7 +253,7 @@ theorem spectralGap_square {n d : ℕ} (G : RegularGraph n d) :
       rw [this, hWP, hPW, hPP]; abel
     rw [walkCLM_sq G, ← hsq]
     have hsa : IsSelfAdjoint (W - P) := by
-      rw [ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric, ContinuousLinearMap.coe_sub]
+      rw [ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric, ContinuousLinearMap.toLinearMap_sub]
       exact ((ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric.mp
         (walkCLM_isSelfAdjoint G)).sub
         (ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric.mp (meanCLM_isSelfAdjoint n)))

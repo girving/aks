@@ -277,7 +277,7 @@ theorem quotient_tanner_contradiction {ε β : ℝ} {s m k : ℕ} {q : ℕ}
     linarith [h_diff 0, h_surplus_nn]
   -- ε*k > 0
   have hε_pos : 0 < ε := by
-    by_contra h; push_neg at h
+    by_contra h; push Not at h
     have := le_antisymm h hε_nn; subst this
     simp at hε_cond; nlinarith [sq_nonneg β, sq_nonneg (↑q + 1 : ℝ)]
   have hεk_pos : (0 : ℝ) < ε * ↑k := mul_pos hε_pos hk'
@@ -338,7 +338,7 @@ private lemma quotient_epsilon_initial_halved {N d m : ℕ} (G : RegularGraph N 
       simp only [mem_coe, mem_filter, mem_univ, true_and] at hpos
       exact Fin.ext (by dsimp; omega)
     · intro u _; exact Fin.ext (by dsimp; omega)
-  by_contra h_contra; push_neg at h_contra
+  by_contra h_contra; push Not at h_contra
   rw [hs_eq] at h_contra
   have hT_pos : 0 < T.card := by
     rcases Nat.eq_zero_or_pos T.card with h0 | h0
@@ -472,7 +472,7 @@ private lemma quotient_epsilon_final_halved {N d m : ℕ} (G : RegularGraph N d)
   simp only [Fintype.card_fin, Fintype.card_orderDual,
     show 2 * m / 2 = m from Nat.mul_div_cancel_left m (by omega)]
   intro k hk
-  simp_rw [rank_fin_od]
+  simp_rw [rank_fin_od, rank_fin_od_apply]
   -- Convert OrderDual filter to Fin filter via suffices (rank_fin_od simplifies
   -- away OrderDual.ofDual, so we bridge by introducing a fresh variable for the card)
   suffices h : ∀ s_val : ℕ,
@@ -522,7 +522,7 @@ private lemma quotient_epsilon_final_halved {N d m : ℕ} (G : RegularGraph N d)
       pos.val < m ∧ 2 * m - k ≤ (w pos).val)).card = T.card
     rw [← Finset.filter_filter]
     exact card_filter_top_half (fun i : Fin (2 * m) ↦ 2 * m - k ≤ (w i).val)
-  by_contra h_contra; push_neg at h_contra
+  by_contra h_contra; push Not at h_contra
   rw [hs_eq] at h_contra
   have hT_pos : 0 < T.card := by
     rcases Nat.eq_zero_or_pos T.card with h0 | h0
@@ -699,7 +699,7 @@ lemma konigLayerBip_isParallel {m Δ : ℕ} (B : RegBipartite m Δ)
   simp only [konigLayerBip, IsParallelLayer, List.pairwise_map]
   apply List.Pairwise.imp _ (List.nodup_finRange m)
   intro v₁ v₂ hne
-  unfold Comparator.overlaps; push_neg
+  unfold Comparator.overlaps; push Not
   have h_bot_ne : (B.edges v₁ (portOf v₁)).val ≠ (B.edges v₂ (portOf v₂)).val :=
     fun h ↦ hne (h_inj (Fin.ext h))
   exact ⟨by simp [Fin.ext_iff]; exact Fin.val_ne_of_ne hne,

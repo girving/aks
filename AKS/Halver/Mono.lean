@@ -68,7 +68,7 @@ theorem comparator_initialHalved_count_le {n : ℕ} (c : Comparator n)
       m ≤ pos.val ∧ (w pos).val < k)).card := by
   have hij : c.i ≠ c.j := Fin.ne_of_lt c.h
   have hcompl : ∀ pos : Fin n, pos ≠ c.i → pos ≠ c.j → c.apply w pos = w pos := by
-    intro pos hni hnj; unfold Comparator.apply; rw [if_neg hni, if_neg hnj]
+    intro pos hni hnj; unfold Comparator.apply; rw [ite_eq_right hni, ite_eq_right hnj]
   rw [filter_decomp c, filter_decomp c]
   -- Complement parts are equal (c.apply w = w outside {c.i, c.j})
   have hcompl_eq : ((univ \ {c.i, c.j}).filter (fun pos : Fin n ↦
@@ -83,14 +83,14 @@ theorem comparator_initialHalved_count_le {n : ℕ} (c : Comparator n)
   rw [hcompl_eq]; apply Nat.add_le_add_right
   -- Pair {c.i, c.j} analysis
   have hci : c.apply w c.i = min (w c.i) (w c.j) := by
-    unfold Comparator.apply; rw [if_pos rfl]
+    unfold Comparator.apply; rw [ite_eq_left rfl]
   have hcj : c.apply w c.j = max (w c.i) (w c.j) := by
-    unfold Comparator.apply; rw [if_neg hij.symm, if_pos rfl]
+    unfold Comparator.apply; rw [ite_eq_right hij.symm, ite_eq_left rfl]
   rw [card_filter_pair hij, card_filter_pair hij]; simp only [hci, hcj]
   -- Resolve min/max by splitting on the comparison, then omega
   by_cases hle : w c.i ≤ w c.j
   · simp only [min_eq_left hle, max_eq_right hle]; split_ifs <;> omega
-  · push_neg at hle
+  · push Not at hle
     simp only [min_eq_right hle.le, max_eq_left hle.le]
     have : c.i.val < c.j.val := c.h
     split_ifs <;> omega
@@ -143,7 +143,7 @@ theorem comparator_finalHalved_count_le {n : ℕ} (c : Comparator n)
       pos.val < m ∧ (w pos).val ≥ n - k)).card := by
   have hij : c.i ≠ c.j := Fin.ne_of_lt c.h
   have hcompl : ∀ pos : Fin n, pos ≠ c.i → pos ≠ c.j → c.apply w pos = w pos := by
-    intro pos hni hnj; unfold Comparator.apply; rw [if_neg hni, if_neg hnj]
+    intro pos hni hnj; unfold Comparator.apply; rw [ite_eq_right hni, ite_eq_right hnj]
   rw [filter_decomp c, filter_decomp c]
   have hcompl_eq : ((univ \ {c.i, c.j}).filter (fun pos : Fin n ↦
       pos.val < m ∧ (c.apply w pos).val ≥ n - k)) =
@@ -156,13 +156,13 @@ theorem comparator_finalHalved_count_le {n : ℕ} (c : Comparator n)
       rw [hcompl pos hne.1 hne.2] at *; exact h }
   rw [hcompl_eq]; apply Nat.add_le_add_right
   have hci : c.apply w c.i = min (w c.i) (w c.j) := by
-    unfold Comparator.apply; rw [if_pos rfl]
+    unfold Comparator.apply; rw [ite_eq_left rfl]
   have hcj : c.apply w c.j = max (w c.i) (w c.j) := by
-    unfold Comparator.apply; rw [if_neg hij.symm, if_pos rfl]
+    unfold Comparator.apply; rw [ite_eq_right hij.symm, ite_eq_left rfl]
   rw [card_filter_pair hij, card_filter_pair hij]; simp only [hci, hcj]
   by_cases hle : w c.i ≤ w c.j
   · simp only [min_eq_left hle, max_eq_right hle]; split_ifs <;> omega
-  · push_neg at hle
+  · push Not at hle
     simp only [min_eq_right hle.le, max_eq_left hle.le]
     have : c.i.val < c.j.val := c.h
     split_ifs <;> omega
@@ -187,7 +187,7 @@ theorem EpsilonFinalHalved_append {n : ℕ} {w : Fin n → Fin n} {ε : ℝ}
   unfold EpsilonFinalHalved EpsilonInitialHalved at h ⊢
   simp only [Fintype.card_orderDual, Fintype.card_fin] at h ⊢
   intro k hk
-  simp only [rank_fin_od] at h ⊢
+  simp only [rank_fin_od, rank_fin_od_apply] at h ⊢
   -- Translate dual-rank conditions (n/2 ≤ n-1-pos.val, n-1-(f pos).val < k)
   -- to val-based conditions (pos.val < n-n/2, (f pos).val ≥ n-k)
   have filter_conv : ∀ (f : Fin n → Fin n),

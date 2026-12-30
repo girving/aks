@@ -22,58 +22,14 @@ public import Random.Bridge.ScatterBridge
 
 /-! **Fused decode step functions** -/
 
-/-- Step function for the fused 3-variable decode loop (MProd version).
-    Lean's do-block desugaring bundles `(arr, s, norm)` as
-    `MProd (Array Int) (MProd Int Int)` with order `⟨arr, norm, s⟩`
-    (last-declared variable is innermost). -/
-def fusedStepM (entry : Nat → Nat → Int) (j : Nat) (k : Nat)
-    (r : MProd (Array Int) (MProd Int Int)) : MProd (Array Int) (MProd Int Int) :=
-  ⟨r.fst.set! k (entry j k),
-   r.snd.fst + intAbs (entry j k),
-   r.snd.snd + entry j k⟩
-
-/-- Step function on Prod `(arr, s, norm)` for reasoning. -/
+/-- Step function for the fused 3-variable decode loop, on state `(arr, s, norm)`.
+    Lean's do-block desugaring bundles mutable variables as a `Prod` in declaration order. -/
 def fusedStepP (entry : Nat → Nat → Int) (j : Nat) (k : Nat)
     (p : Array Int × Int × Int) : Array Int × Int × Int :=
   let v := entry j k
   (p.1.set! k v, p.2.1 + v, p.2.2 + intAbs v)
 
-/-! **MProd/Prod correspondence** -/
-
-/-- MProd `⟨arr, norm, s⟩` corresponds to Prod `(arr, s, norm)` (swapped). -/
-def Corr3 {α β γ : Type} (m : MProd α (MProd β γ)) (p : α × γ × β) : Prop :=
-  m.fst = p.1 ∧ m.snd.fst = p.2.2 ∧ m.snd.snd = p.2.1
-
-theorem fusedStep_corr (entry : Nat → Nat → Int) (j k : Nat)
-    (m : MProd (Array Int) (MProd Int Int)) (p : Array Int × Int × Int)
-    (h : Corr3 m p) :
-    Corr3 (fusedStepM entry j k m) (fusedStepP entry j k p) := by
-  obtain ⟨h1, h2, h3⟩ := h
-  simp only [fusedStepM, fusedStepP, Corr3]
-  exact ⟨by rw [h1], by rw [h2], by rw [h3]⟩
-
-theorem fold_corr3 {α β γ : Type}
-    {step_m : Nat → MProd α (MProd β γ) → MProd α (MProd β γ)}
-    {step_p : Nat → α × γ × β → α × γ × β}
-    (hstep : ∀ k m p, Corr3 m p → Corr3 (step_m k m) (step_p k p))
-    {init_m : MProd α (MProd β γ)} {init_p : α × γ × β}
-    (hinit : Corr3 init_m init_p) (n : Nat) :
-    Corr3 (Nat.fold n (fun k _ s => step_m k s) init_m)
-           (Nat.fold n (fun k _ s => step_p k s) init_p) := by
-  induction n with
-  | zero => simp only [Nat.fold_zero]; exact hinit
-  | succ n ih => simp only [Nat.fold_succ]; exact hstep n _ _ ih
-
-/-! **Fused do-block = Nat.fold on Prod** -/
-
-/-- The body after `simp` is definitionally `ForInStep.yield (fusedStepM ...)`. -/
-theorem fusedBody_M (entry : Nat → Nat → Int) (j k : Nat)
-    (r : MProd (Array Int) (MProd Int Int)) :
-    ForInStep.yield
-      ⟨r.fst.set! k (entry j k),
-        r.snd.fst + intAbs (entry j k),
-        r.snd.snd + entry j k⟩ =
-    ForInStep.yield (fusedStepM entry j k r) := rfl
+/-! **Fused do-block = `Nat.fold`** -/
 
 /-- The fused 3-variable decode loop equals `Nat.fold` with `fusedStepP`. -/
 theorem fusedDecode_eq_fold (entry : Nat → Nat → Int) (n : Nat) (j : Nat) :
@@ -91,28 +47,10 @@ theorem fusedDecode_eq_fold (entry : Nat → Nat → Int) (n : Nat) (j : Nat) :
       (Array.replicate n 0, 0, 0) := by
   simp only [Id.run, bind, pure, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
     Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one]
-  have hbody_ext : (fun k (r : MProd (Array Int) (MProd Int Int)) =>
-      (ForInStep.yield
-        ⟨r.fst.set! k (entry j k),
-          r.snd.fst + intAbs (entry j k),
-          r.snd.snd + entry j k⟩ : Id (ForInStep _))) =
-      (fun k r => (ForInStep.yield (fusedStepM entry j k r) : Id (ForInStep _))) :=
-    funext fun k => funext fun r => fusedBody_M entry j k r
-  conv in fun k r => _ => rw [hbody_ext]
-  rw [forIn_range'_eq_fold (fusedStepM entry j)]
-  simp only [Nat.zero_add]
-  have corr := fold_corr3 (fusedStep_corr entry j)
-    (⟨rfl, rfl, rfl⟩ : Corr3
-      (⟨Array.replicate n (0:Int), (0:Int), (0:Int)⟩ : MProd _ (MProd _ _))
-      ((Array.replicate n (0:Int), (0:Int), (0:Int)) : _ × _ × _))
-    (j + 1)
-  obtain ⟨c1, c2, c3⟩ := corr
-  set mr := Nat.fold (j + 1) (fun k _ s => fusedStepM entry j k s)
-    ⟨Array.replicate n (0:Int), (0:Int), (0:Int)⟩
-  set pr := Nat.fold (j + 1) (fun k _ s => fusedStepP entry j k s)
-    (Array.replicate n (0:Int), (0:Int), (0:Int))
-  show (mr.fst, mr.snd.snd, mr.snd.fst) = pr
-  exact Prod.ext c1 (Prod.ext c3 c2)
+  have h := forIn_range'_eq_fold (fusedStepP entry j)
+    (Array.replicate n (0 : Int), (0 : Int), (0 : Int)) 0 (j + 1)
+  simp only [Nat.zero_add] at h
+  exact h
 
 /-! **Fold projection lemmas** -/
 
@@ -356,7 +294,7 @@ theorem psdColumnStepFull_fst (neighbors : Array Nat) (d : Nat)
   -- forIn' (psdColumnStep, with [i] + forIn' colSum) via range_forIn'_eq_forIn
   unfold psdColumnStep
   simp only [Id.run, bind, pure]
-  -- Both sides are PSDChunkResult.mk (loop).fst (loop).snd.snd (loop).snd.fst
+  -- Both sides are PSDChunkResult.mk (loop).fst (loop).snd.fst (loop).snd.snd
   -- where one loop is forIn and the other is forIn'.
   congr 1
   -- Goal 1 (.fst): tactic-mode congrArg works (only 1 layer)
@@ -369,8 +307,8 @@ theorem psdColumnStepFull_fst (neighbors : Array Nat) (d : Nat)
         if k.val ≤ j then entry j k.val else 0)
       i hib
     simp only [h_ge, ← hcs]
-  -- Goals 2,3 (.snd.snd, .snd.fst): use term-mode congrArg with explicit projection
-  · exact congrArg (fun (x : MProd Int (MProd Bool Int)) => x.snd.snd) (by
+  -- Goals 2,3 (.snd.fst, .snd.snd): use term-mode congrArg with explicit projection
+  · exact congrArg (fun (x : Int × Int × Bool) => x.snd.fst) (by
       symm; apply range_forIn'_eq_forIn; intro i hi r
       have hib : i < (Array.ofFn fun (k : Fin n) =>
         if k.val ≤ j then entry j k.val else 0).size := by
@@ -380,7 +318,7 @@ theorem psdColumnStepFull_fst (neighbors : Array Nat) (d : Nat)
           if k.val ≤ j then entry j k.val else 0)
         i hib
       simp only [h_ge, ← hcs])
-  · exact congrArg (fun (x : MProd Int (MProd Bool Int)) => x.snd.fst) (by
+  · exact congrArg (fun (x : Int × Int × Bool) => x.snd.snd) (by
       symm; apply range_forIn'_eq_forIn; intro i hi r
       have hib : i < (Array.ofFn fun (k : Fin n) =>
         if k.val ≤ j then entry j k.val else 0).size := by
@@ -427,9 +365,9 @@ theorem checkPSDColumns_foldl (neighbors : Array Nat)
 /-! **Full state type and projection** -/
 
 /-- Full mutable state of the `checkPSDColumnsFull` loop:
-    `⟨bz, colNorms, epsMax, first, minDiag, zCol⟩`. -/
+    `(epsMax, minDiag, first, colNorms, zCol, bz)`. -/
 abbrev FullState :=
-  MProd (Array Int) (MProd (Array Int) (MProd Int (MProd Bool (MProd Int (Array Int)))))
+  Int × Int × Bool × Array Int × Array Int × Array Int
 
 /-- Generic `forIn`-to-`foldl` conversion for yield-only bodies:
     if the body always yields and projection commutes with each step,
@@ -452,9 +390,9 @@ theorem forIn_yield_proj {S P : Type} (l : List Nat) (init : S)
 
 /-- Project `FullState` to the visible output `(PSDChunkResult, colNorms)`. -/
 def projFull (r : FullState) : PSDChunkResult × Array Int :=
-  ({ epsMax := r.snd.snd.fst,
-     minDiag := r.snd.snd.snd.snd.fst,
-     first := r.snd.snd.snd.fst }, r.snd.fst)
+  ({ epsMax := r.fst,
+     minDiag := r.snd.fst,
+     first := r.snd.snd.fst }, r.snd.snd.snd.fst)
 
 /-! **Ghost state elimination infrastructure** -/
 
@@ -472,17 +410,17 @@ theorem zero_fold_getElem? (arr : Array Int) (n : Nat) (h : n ≤ arr.size) (v :
     if v < n then some 0 else arr[v]? := by
   induction n generalizing arr with
   | zero =>
-    simp only [Nat.fold_zero]; rw [if_neg (by omega)]
+    simp only [Nat.fold_zero]; rw [ite_eq_right (by omega)]
   | succ k ih =>
     rw [Nat.fold_succ, Array.getElem?_setIfInBounds]
     by_cases hkv : k = v
     · subst hkv
-      rw [if_pos rfl, if_pos (by rw [zero_fold_size]; omega)]
+      rw [ite_eq_left rfl, ite_eq_left (by rw [zero_fold_size]; omega)]
       simp [show k < k + 1 from by omega]
-    · rw [if_neg hkv, ih _ (by omega)]
+    · rw [ite_eq_right hkv, ih _ (by omega)]
       by_cases hv : v < k
-      · rw [if_pos hv, if_pos (by omega)]
-      · rw [if_neg hv, if_neg (by omega)]
+      · rw [ite_eq_left hv, ite_eq_left (by omega)]
+      · rw [ite_eq_right hv, ite_eq_right (by omega)]
 
 theorem forIn_zero_eq_replicate (arr : Array Int) (n : Nat) (h : arr.size = n) :
     forIn (m := Id) (List.range' 0 n 1) arr
@@ -495,14 +433,14 @@ theorem forIn_zero_eq_replicate (arr : Array Int) (n : Nat) (h : arr.size = n) :
   rw [zero_fold_getElem? arr n (by omega)]
   simp only [Array.getElem?_replicate]
   by_cases hi : i < n
-  · rw [if_pos hi, if_pos hi]
-  · rw [if_neg hi, if_neg hi]; simp [show ¬(i < arr.size) from by omega]
+  · rw [ite_eq_left hi, ite_eq_left hi]
+  · rw [ite_eq_right hi, ite_eq_right hi]; simp [show ¬(i < arr.size) from by omega]
 
 /-! **Decode+scatter loop body and independence** -/
 
-/-- MProd state for the fused 4-var decode+scatter loop:
-    `⟨bz, colNorm, colSum, zCol⟩`. -/
-abbrev DS4 := MProd (Array Int) (MProd Int (MProd Int (Array Int)))
+/-- State for the fused 4-var decode+scatter loop:
+    `(zCol, bz, colSum, colNorm)`. -/
+abbrev DS4 := Array Int × Array Int × Int × Int
 
 /-- Body of the 4-var decode+scatter inner loop. -/
 def ds4Body (neighbors : Array Nat) (d : Nat)
@@ -510,20 +448,20 @@ def ds4Body (neighbors : Array Nat) (d : Nat)
     (k : Nat) (r : DS4) : ForInStep DS4 :=
   let zk := entry j k
   ForInStep.yield
-    ⟨forIn (m := Id) (List.range' 0 d 1) r.fst (fun p bz =>
+    (r.fst.set! k zk,
+     forIn (m := Id) (List.range' 0 d 1) r.snd.fst (fun p bz =>
         ForInStep.yield (bz.set! neighbors[k * d + p]! (bz[neighbors[k * d + p]!]! + zk))),
-     r.snd.fst + intAbs zk,
      r.snd.snd.fst + zk,
-     r.snd.snd.snd.set! k zk⟩
+     r.snd.snd.snd + intAbs zk)
 
 /-- The first 3 components `(bz, colNorm, colSum)` of the decode+scatter result
     are independent of the initial `zCol`. -/
 theorem ds4_proj3_independent
     (neighbors : Array Nat) (d : Nat) (entry : Nat → Nat → Int) (j : Nat)
     (l : List Nat) (bz : Array Int) (cn cs : Int) (zCol1 zCol2 : Array Int) :
-    let r1 := forIn (m := Id) l ⟨bz, cn, cs, zCol1⟩ (ds4Body neighbors d entry j)
-    let r2 := forIn (m := Id) l ⟨bz, cn, cs, zCol2⟩ (ds4Body neighbors d entry j)
-    r1.fst = r2.fst ∧ r1.snd.fst = r2.snd.fst ∧ r1.snd.snd.fst = r2.snd.snd.fst := by
+    let r1 := forIn (m := Id) l (zCol1, bz, cs, cn) (ds4Body neighbors d entry j)
+    let r2 := forIn (m := Id) l (zCol2, bz, cs, cn) (ds4Body neighbors d entry j)
+    r1.snd.fst = r2.snd.fst ∧ r1.snd.snd.snd = r2.snd.snd.snd ∧ r1.snd.snd.fst = r2.snd.snd.fst := by
   induction l generalizing bz cn cs zCol1 zCol2 with
   | nil => simp [forIn, ForIn.forIn, List.forIn'_nil, pure]
   | cons x xs ih =>
@@ -534,7 +472,7 @@ theorem ds4_proj3_independent
 theorem ds4_zCol_component
     (neighbors : Array Nat) (d : Nat) (entry : Nat → Nat → Int) (j : Nat)
     (l : List Nat) (bz : Array Int) (cn cs : Int) (zCol : Array Int) :
-    (forIn (m := Id) l ⟨bz, cn, cs, zCol⟩ (ds4Body neighbors d entry j)).snd.snd.snd =
+    (forIn (m := Id) l (zCol, bz, cs, cn) (ds4Body neighbors d entry j)).fst =
     forIn (m := Id) l zCol (fun k (z : Array Int) =>
       ForInStep.yield (z.set! k (entry j k))) := by
   induction l generalizing bz cn cs zCol with
@@ -559,26 +497,26 @@ theorem fold_setD_getElem? (g : Nat → Int) (arr : Array Int) (m : Nat)
     if v < m then some (g v) else arr[v]? := by
   induction m generalizing arr with
   | zero =>
-    simp only [Nat.fold_zero]; rw [if_neg (by omega)]
+    simp only [Nat.fold_zero]; rw [ite_eq_right (by omega)]
   | succ k ih =>
     rw [Nat.fold_succ, Array.getElem?_setIfInBounds]
     by_cases hkv : k = v
     · subst hkv
-      rw [if_pos rfl, if_pos (by rw [fold_setD_size]; omega)]
+      rw [ite_eq_left rfl, ite_eq_left (by rw [fold_setD_size]; omega)]
       simp [show k < k + 1 from by omega]
-    · rw [if_neg hkv, ih _ (by omega)]
+    · rw [ite_eq_right hkv, ih _ (by omega)]
       by_cases hv : v < k
-      · rw [if_pos hv, if_pos (by omega)]
-      · rw [if_neg hv, if_neg (by omega)]
+      · rw [ite_eq_left hv, ite_eq_left (by omega)]
+      · rw [ite_eq_right hv, ite_eq_right (by omega)]
 
 /-- `getD` for fold-set on arbitrary array at set positions. -/
 theorem fold_setD_getD (g : Nat → Int) (arr : Array Int) (m : Nat)
     (hm : m ≤ arr.size) (k : Nat) (hk : k < m) :
     (Nat.fold m (fun i _ a => a.setIfInBounds i (g i)) arr).getD k 0 = g k := by
   have h := fold_setD_getElem? g arr m hm k
-  rw [if_pos hk] at h
+  rw [ite_eq_left hk] at h
   show (if _ : k < _ then _ else 0) = g k
-  rw [dif_pos (by rw [fold_setD_size]; omega)]
+  rw [dite_eq_left (by rw [fold_setD_size]; omega)]
   exact Option.some.inj (by rw [Array.getElem?_eq_getElem (by rw [fold_setD_size]; omega)] at h; exact h)
 
 /-- After decode+scatter, `zCol[i]!` = `decode(j + i)` for `i < j+1`,
@@ -587,8 +525,8 @@ theorem ds4_zCol_getD
     (neighbors : Array Nat) (d : Nat) (entry : Nat → Nat → Int)
     (j : Nat) (bz : Array Int) (cn cs : Int) (zCol : Array Int) (hsize : zCol.size ≥ j + 1)
     (i : Nat) (hi : i < j + 1) :
-    (forIn (m := Id) (List.range' 0 (j + 1) 1) ⟨bz, cn, cs, zCol⟩
-      (ds4Body neighbors d entry j)).snd.snd.snd.getD i 0 =
+    (forIn (m := Id) (List.range' 0 (j + 1) 1) (zCol, bz, cs, cn)
+      (ds4Body neighbors d entry j)).fst.getD i 0 =
     entry j i := by
   rw [ds4_zCol_component]
   rw [forIn_range'_eq_fold
@@ -605,7 +543,7 @@ theorem ds4_zCol_getD
 theorem ds4_fst_component
     (neighbors : Array Nat) (d : Nat) (entry : Nat → Nat → Int) (j : Nat)
     (l : List Nat) (bz : Array Int) (cn cs : Int) (zCol : Array Int) :
-    (forIn (m := Id) l ⟨bz, cn, cs, zCol⟩ (ds4Body neighbors d entry j)).fst =
+    (forIn (m := Id) l (zCol, bz, cs, cn) (ds4Body neighbors d entry j)).snd.fst =
     forIn (m := Id) l bz (fun k (bz' : Array Int) =>
       let zk := entry j k
       ForInStep.yield (forIn (m := Id) (List.range' 0 d 1) bz' (fun p bz'' =>
@@ -620,7 +558,7 @@ theorem ds4_fst_component
 theorem ds4_colSum_component
     (neighbors : Array Nat) (d : Nat) (entry : Nat → Nat → Int) (j : Nat)
     (l : List Nat) (bz : Array Int) (cn cs : Int) (zCol : Array Int) :
-    (forIn (m := Id) l ⟨bz, cn, cs, zCol⟩ (ds4Body neighbors d entry j)).snd.snd.fst =
+    (forIn (m := Id) l (zCol, bz, cs, cn) (ds4Body neighbors d entry j)).snd.snd.fst =
     forIn (m := Id) l cs (fun k (acc : Int) =>
       ForInStep.yield (acc + entry j k)) := by
   induction l generalizing bz cn cs zCol with
@@ -633,7 +571,7 @@ theorem ds4_colSum_component
 theorem ds4_colNorm_component
     (neighbors : Array Nat) (d : Nat) (entry : Nat → Nat → Int) (j : Nat)
     (l : List Nat) (bz : Array Int) (cn cs : Int) (zCol : Array Int) :
-    (forIn (m := Id) l ⟨bz, cn, cs, zCol⟩ (ds4Body neighbors d entry j)).snd.fst =
+    (forIn (m := Id) l (zCol, bz, cs, cn) (ds4Body neighbors d entry j)).snd.snd.snd =
     forIn (m := Id) l cn (fun k (acc : Int) =>
       ForInStep.yield (acc + intAbs (entry j k))) := by
   induction l generalizing bz cn cs zCol with
@@ -661,10 +599,10 @@ theorem decodedZCol_getD (entry : Nat → Nat → Int) (n j : Nat) (hj : j < n)
     (decodedZCol entry n j).getD k 0 =
     entry j k := by
   unfold decodedZCol; unfold Array.getD
-  rw [dif_pos (by rw [fold_setD_size, Array.size_replicate]; omega)]
+  rw [dite_eq_left (by rw [fold_setD_size, Array.size_replicate]; omega)]
   have h := fold_setD_getElem? (fun i => entry j i)
     (Array.replicate n 0) (j + 1) (by rw [Array.size_replicate]; omega) k
-  rw [if_pos hk, Array.getElem?_eq_getElem (by rw [fold_setD_size, Array.size_replicate]; omega)] at h
+  rw [ite_eq_left hk, Array.getElem?_eq_getElem (by rw [fold_setD_size, Array.size_replicate]; omega)] at h
   exact Option.some.inj h
 
 theorem decodedZCol_bang (entry : Nat → Nat → Int) (n j : Nat) (hj : j < n)
@@ -680,14 +618,14 @@ theorem decodedZCol_zero (entry : Nat → Nat → Int) (n j : Nat) (hj : j < n)
   unfold decodedZCol; unfold Array.getD
   by_cases hk2 : k < (Nat.fold (j + 1) (fun i _ a => a.setIfInBounds i
     (entry j i)) (Array.replicate n 0)).size
-  · rw [dif_pos hk2]
+  · rw [dite_eq_left hk2]
     have h := fold_setD_getElem? (fun i => entry j i)
       (Array.replicate n 0) (j + 1) (by rw [Array.size_replicate]; omega) k
-    rw [if_neg (by omega), Array.getElem?_replicate,
-        if_pos (by rw [fold_setD_size, Array.size_replicate] at hk2; exact hk2),
+    rw [ite_eq_right (by omega), Array.getElem?_replicate,
+        ite_eq_left (by rw [fold_setD_size, Array.size_replicate] at hk2; exact hk2),
         Array.getElem?_eq_getElem hk2] at h
     exact Option.some.inj h
-  · rw [dif_neg hk2]
+  · rw [dite_eq_right hk2]
 
 /-- If two `forIn` body functions agree on all elements of the list,
     the `forIn` results are equal. -/
@@ -715,8 +653,8 @@ theorem ds4_fst_eq_mulAdjPre
     (neighbors : Array Nat) (d : Nat) (entry : Nat → Nat → Int) (n : Nat)
     (j : Nat) (hj : j < n) (hsym : NeighborSymm neighbors n d) :
     (forIn (m := Id) (List.range' 0 (j + 1) 1)
-      (⟨Array.replicate n (0 : Int), (0 : Int), (0 : Int), Array.replicate n (0 : Int)⟩ : DS4)
-      (ds4Body neighbors d entry j)).fst =
+      ((Array.replicate n (0 : Int), Array.replicate n (0 : Int), (0 : Int), (0 : Int)) : DS4)
+      (ds4Body neighbors d entry j)).snd.fst =
     mulAdjPre neighbors (decodedZCol entry n j) n d := by
   rw [ds4_fst_component]
   -- Show scatter fold = scatterMulAdj, then use scatterMulAdj_eq_mulAdjPre
@@ -746,30 +684,30 @@ theorem ds4_fst_eq_mulAdjPre
 def outerBody (neighbors : Array Nat) (d : Nat)
     (entry : Nat → Nat → Int) (n : Nat) (c₁ c₂ c₃ : Int)
     (j : Nat) (r : FullState) : ForInStep FullState :=
-  let bz₀ := forIn (m := Id) (List.range' 0 n 1) r.fst
+  let bz₀ := forIn (m := Id) (List.range' 0 n 1) r.snd.snd.snd.snd.snd
     (fun v bz => ForInStep.yield (bz.set! v 0))
   let ds := forIn (m := Id) (List.range' 0 (j + 1) 1)
-    (⟨bz₀, (0 : Int), (0 : Int), r.snd.snd.snd.snd.snd⟩ : DS4)
+    ((r.snd.snd.snd.snd.fst, bz₀, (0 : Int), (0 : Int)) : DS4)
     (ds4Body neighbors d entry j)
   let ps := forIn (m := Id) (List.range' 0 (j + 1) 1)
-    (⟨r.snd.snd.fst, r.snd.snd.snd.fst, r.snd.snd.snd.snd.fst⟩ :
-      MProd Int (MProd Bool Int))
-    (fun i (st : MProd Int (MProd Bool Int)) =>
+    ((r.fst, r.snd.fst, r.snd.snd.fst) :
+      Int × Int × Bool)
+    (fun i (st : Int × Int × Bool) =>
       let b2zi : Int := forIn (m := Id) (List.range' 0 d 1) (0 : Int)
         (fun p (acc : Int) => ForInStep.yield
-          (acc + ds.fst[neighbors[i * d + p]!]!))
-      let pij := c₁ * ds.snd.snd.snd[i]! - c₂ * b2zi + c₃ * ds.snd.snd.fst
+          (acc + ds.snd.fst[neighbors[i * d + p]!]!))
+      let pij := c₁ * ds.fst[i]! - c₂ * b2zi + c₃ * ds.snd.snd.fst
       if i == j then
-        if st.snd.fst then ForInStep.yield ⟨st.fst, false, pij⟩
-        else if pij < st.snd.snd then ForInStep.yield ⟨st.fst, st.snd.fst, pij⟩
-        else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩
+        if st.snd.snd then ForInStep.yield (st.fst, pij, false)
+        else if pij < st.snd.fst then ForInStep.yield (st.fst, pij, st.snd.snd)
+        else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd)
       else if i < j then
         let absPij := if pij >= 0 then pij else -pij
-        if absPij > st.fst then ForInStep.yield ⟨absPij, st.snd.fst, st.snd.snd⟩
-        else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩
-      else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩)
+        if absPij > st.fst then ForInStep.yield (absPij, st.snd.fst, st.snd.snd)
+        else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd)
+      else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd))
   ForInStep.yield
-    ⟨ds.fst, r.snd.fst.push ds.snd.fst, ps.fst, ps.snd.fst, ps.snd.snd, ds.snd.snd.snd⟩
+    (ps.fst, ps.snd.fst, ps.snd.snd, r.snd.snd.snd.fst.push ds.snd.snd.snd, ds.fst, ds.snd.fst)
 
 set_option maxHeartbeats 12800000 in
 /-- `checkPSDColumnsFull` = `projFull` of `forIn` with `outerBody`. -/
@@ -778,8 +716,8 @@ theorem checkPSDColumnsFull_eq_forIn
     (n d : Nat) (c₁ c₂ c₃ : Int) (cols : Array (Fin n)) :
     checkPSDColumnsFull neighbors n d c₁ c₂ c₃ cols (entry) =
     projFull (forIn (m := Id) cols.toList
-      (⟨Array.replicate n 0, Array.mkEmpty cols.size, 0, true, 0,
-        Array.replicate n 0⟩ : FullState)
+      ((0, 0, true, Array.mkEmpty cols.size, Array.replicate n 0,
+        Array.replicate n 0) : FullState)
       (fun (jf : Fin n) r => outerBody neighbors d entry n c₁ c₂ c₃ jf.val r)) := by
   unfold checkPSDColumnsFull
   simp only [Id.run, bind, pure, projFull, outerBody,
@@ -795,25 +733,25 @@ def psdColumnStepScatter (neighbors : Array Nat) (d : Nat)
     (entry : Nat → Nat → Int) (n : Nat) (c₁ c₂ c₃ : Int)
     (state : PSDChunkResult) (j : Nat) : PSDChunkResult × Int :=
   let ds := forIn (m := Id) (List.range' 0 (j + 1) 1)
-    (⟨Array.replicate n (0 : Int), (0 : Int), (0 : Int), Array.replicate n (0 : Int)⟩ : DS4)
+    ((Array.replicate n (0 : Int), Array.replicate n (0 : Int), (0 : Int), (0 : Int)) : DS4)
     (ds4Body neighbors d entry j)
   let ps := forIn (m := Id) (List.range' 0 (j + 1) 1)
-    (⟨state.epsMax, state.first, state.minDiag⟩ : MProd Int (MProd Bool Int))
-    (fun i (st : MProd Int (MProd Bool Int)) =>
+    ((state.epsMax, state.minDiag, state.first) : Int × Int × Bool)
+    (fun i (st : Int × Int × Bool) =>
       let b2zi : Int := forIn (m := Id) (List.range' 0 d 1) (0 : Int)
         (fun p (acc : Int) => ForInStep.yield
-          (acc + ds.fst[neighbors[i * d + p]!]!))
-      let pij := c₁ * ds.snd.snd.snd[i]! - c₂ * b2zi + c₃ * ds.snd.snd.fst
+          (acc + ds.snd.fst[neighbors[i * d + p]!]!))
+      let pij := c₁ * ds.fst[i]! - c₂ * b2zi + c₃ * ds.snd.snd.fst
       if i == j then
-        if st.snd.fst then ForInStep.yield ⟨st.fst, false, pij⟩
-        else if pij < st.snd.snd then ForInStep.yield ⟨st.fst, st.snd.fst, pij⟩
-        else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩
+        if st.snd.snd then ForInStep.yield (st.fst, pij, false)
+        else if pij < st.snd.fst then ForInStep.yield (st.fst, pij, st.snd.snd)
+        else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd)
       else if i < j then
         let absPij := if pij >= 0 then pij else -pij
-        if absPij > st.fst then ForInStep.yield ⟨absPij, st.snd.fst, st.snd.snd⟩
-        else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩
-      else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩)
-  ({epsMax := ps.fst, minDiag := ps.snd.snd, first := ps.snd.fst}, ds.snd.fst)
+        if absPij > st.fst then ForInStep.yield (absPij, st.snd.fst, st.snd.snd)
+        else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd)
+      else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd))
+  ({epsMax := ps.fst, minDiag := ps.snd.fst, first := ps.snd.snd}, ds.snd.snd.snd)
 
 /-! **`forIn` with invariant** -/
 
@@ -844,7 +782,7 @@ theorem forIn_yield_proj_inv {α : Type} {S P : Type} (l : List α) (init : S)
 
 /-- Invariant for the outer loop: `bz` and `zCol` buffers have size `n`. -/
 def fullInv (n : Nat) (s : FullState) : Prop :=
-  s.fst.size = n ∧ s.snd.snd.snd.snd.snd.size = n
+  s.snd.snd.snd.snd.snd.size = n ∧ s.snd.snd.snd.snd.fst.size = n
 
 /-- Yield-only `forIn` preserves a `Nat`-valued projection. -/
 theorem forIn_yield_preserves {S : Type} {α : Type} (l : List α) (init : S)
@@ -872,21 +810,21 @@ theorem scatter_inner_size (l : List Nat) (bz : Array Int) (g : Nat → Nat)
 /-- `ds4Body` preserves `bz` (`.fst`) size. -/
 theorem ds4_bz_size (neighbors : Array Nat) (d : Nat) (entry : Nat → Nat → Int)
     (j : Nat) (l : List Nat) (init : DS4) :
-    (forIn (m := Id) l init (ds4Body neighbors d entry j)).fst.size = init.fst.size := by
-  apply forIn_yield_preserves l init _ (fun s => s.fst.size)
+    (forIn (m := Id) l init (ds4Body neighbors d entry j)).snd.fst.size = init.snd.fst.size := by
+  apply forIn_yield_preserves l init _ (fun s => s.snd.fst.size)
   intro k s
   refine ⟨_, rfl, ?_⟩
-  show (forIn (m := Id) (List.range' 0 d 1) s.fst (fun p (a : Array Int) =>
+  show (forIn (m := Id) (List.range' 0 d 1) s.snd.fst (fun p (a : Array Int) =>
     ForInStep.yield (a.set! neighbors[k * d + p]! (a[neighbors[k * d + p]!]! +
-      entry j k)))).size = s.fst.size
+      entry j k)))).size = s.snd.fst.size
   exact scatter_inner_size _ _ _ _
 
 /-- `ds4Body` preserves `zCol` (`.snd.snd.snd`) size. -/
 theorem ds4_zCol_size (neighbors : Array Nat) (d : Nat) (entry : Nat → Nat → Int)
     (j : Nat) (l : List Nat) (init : DS4) :
-    (forIn (m := Id) l init (ds4Body neighbors d entry j)).snd.snd.snd.size =
-    init.snd.snd.snd.size := by
-  apply forIn_yield_preserves l init _ (fun s => s.snd.snd.snd.size)
+    (forIn (m := Id) l init (ds4Body neighbors d entry j)).fst.size =
+    init.fst.size := by
+  apply forIn_yield_preserves l init _ (fun s => s.fst.size)
   intro k s
   exact ⟨_, rfl, by simp [Array.set!, Array.size_setIfInBounds]⟩
 
@@ -925,32 +863,32 @@ theorem outerBody_proj_eq_scatter
   simp only [outerBody, psdColumnStepScatter, projFull, fullInv] at *
   obtain ⟨hbz_size, hzCol_size⟩ := hinv
   -- Step 1: Rewrite bz zeroing to replicate n 0
-  rw [forIn_zero_eq_replicate s.fst n hbz_size]
+  rw [forIn_zero_eq_replicate s.snd.snd.snd.snd.snd n hbz_size]
   -- Name the two DS4 results
   set ds_old := forIn (m := Id) (List.range' 0 (j + 1) 1)
-    (⟨Array.replicate n (0 : Int), (0 : Int), (0 : Int), s.snd.snd.snd.snd.snd⟩ : DS4)
+    ((s.snd.snd.snd.snd.fst, Array.replicate n (0 : Int), (0 : Int), (0 : Int)) : DS4)
     (ds4Body neighbors d entry j) with hds_old_def
   set ds_new := forIn (m := Id) (List.range' 0 (j + 1) 1)
-    (⟨Array.replicate n (0 : Int), (0 : Int), (0 : Int), Array.replicate n (0 : Int)⟩ : DS4)
+    ((Array.replicate n (0 : Int), Array.replicate n (0 : Int), (0 : Int), (0 : Int)) : DS4)
     (ds4Body neighbors d entry j) with hds_new_def
   -- Component equalities from ds4_proj3_independent
   have hproj := ds4_proj3_independent neighbors d entry j
     (List.range' 0 (j + 1) 1) (Array.replicate n 0) 0 0
-    s.snd.snd.snd.snd.snd (Array.replicate n 0)
-  have hbz_eq : ds_old.fst = ds_new.fst := hproj.1
-  have hcn_eq : ds_old.snd.fst = ds_new.snd.fst := hproj.2.1
+    s.snd.snd.snd.snd.fst (Array.replicate n 0)
+  have hbz_eq : ds_old.snd.fst = ds_new.snd.fst := hproj.1
+  have hcn_eq : ds_old.snd.snd.snd = ds_new.snd.snd.snd := hproj.2.1
   have hcs_eq : ds_old.snd.snd.fst = ds_new.snd.snd.fst := hproj.2.2
   -- zCol[i]! equality for i in range: both getD = decode(j + i)
   -- Note: [i]! = getD i default, and default : Int = 0
   have hzCol_eq : ∀ i, i ∈ List.range' 0 (j + 1) 1 →
-      ds_old.snd.snd.snd[i]! = ds_new.snd.snd.snd[i]! := by
+      ds_old.fst[i]! = ds_new.fst[i]! := by
     intro i hi
     have hi_bound : i < j + 1 := by rw [List.mem_range'] at hi; omega
-    show ds_old.snd.snd.snd.getD i default = ds_new.snd.snd.snd.getD i default
+    show ds_old.fst.getD i default = ds_new.fst.getD i default
     -- default : Int = 0, so getD i default = getD i 0
-    show ds_old.snd.snd.snd.getD i 0 = ds_new.snd.snd.snd.getD i 0
+    show ds_old.fst.getD i 0 = ds_new.fst.getD i 0
     rw [hds_old_def, ds4_zCol_getD neighbors d entry j
-      (Array.replicate n 0) 0 0 s.snd.snd.snd.snd.snd (by omega) i hi_bound,
+      (Array.replicate n 0) 0 0 s.snd.snd.snd.snd.fst (by omega) i hi_bound,
         hds_new_def, ds4_zCol_getD neighbors d entry j
       (Array.replicate n 0) 0 0 (Array.replicate n 0) (by simp; omega) i hi_bound]
   -- All three ds_old components (.fst, .snd.snd.fst, .snd.snd.snd[i]!) appear inside
@@ -963,46 +901,46 @@ theorem outerBody_proj_eq_scatter
   -- The key: forIn_congr_body lets us rewrite per-element.
   -- We need to match the EXACT body lambda from the goal.
   -- After simp [outerBody, psdColumnStepScatter, projFull], the PSD body uses
-  -- ds_old.fst, ds_old.snd.snd.fst, ds_old.snd.snd.snd[i]! on LHS
+  -- ds_old.snd.fst, ds_old.snd.snd.fst, ds_old.fst[i]! on LHS
   -- and ds_new versions on RHS.
   -- Prove forIn equality:
   suffices hpsd :
     (forIn (m := Id) (List.range' 0 (j + 1) 1)
-      (⟨s.snd.snd.fst, s.snd.snd.snd.fst, s.snd.snd.snd.snd.fst⟩ :
-        MProd Int (MProd Bool Int))
-      (fun i (st : MProd Int (MProd Bool Int)) =>
+      ((s.fst, s.snd.fst, s.snd.snd.fst) :
+        Int × Int × Bool)
+      (fun i (st : Int × Int × Bool) =>
         let b2zi : Int := forIn (m := Id) (List.range' 0 d 1) (0 : Int)
-          (fun p (acc : Int) => ForInStep.yield (acc + ds_old.fst[neighbors[i * d + p]!]!))
-        let pij := c₁ * ds_old.snd.snd.snd[i]! - c₂ * b2zi + c₃ * ds_old.snd.snd.fst
+          (fun p (acc : Int) => ForInStep.yield (acc + ds_old.snd.fst[neighbors[i * d + p]!]!))
+        let pij := c₁ * ds_old.fst[i]! - c₂ * b2zi + c₃ * ds_old.snd.snd.fst
         if i == j then
-          if st.snd.fst then ForInStep.yield ⟨st.fst, false, pij⟩
-          else if pij < st.snd.snd then ForInStep.yield ⟨st.fst, st.snd.fst, pij⟩
-          else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩
+          if st.snd.snd then ForInStep.yield (st.fst, pij, false)
+          else if pij < st.snd.fst then ForInStep.yield (st.fst, pij, st.snd.snd)
+          else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd)
         else if i < j then
           let absPij := if pij >= 0 then pij else -pij
-          if absPij > st.fst then ForInStep.yield ⟨absPij, st.snd.fst, st.snd.snd⟩
-          else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩
-        else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩)) =
+          if absPij > st.fst then ForInStep.yield (absPij, st.snd.fst, st.snd.snd)
+          else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd)
+        else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd))) =
     (forIn (m := Id) (List.range' 0 (j + 1) 1)
-      (⟨s.snd.snd.fst, s.snd.snd.snd.fst, s.snd.snd.snd.snd.fst⟩ :
-        MProd Int (MProd Bool Int))
-      (fun i (st : MProd Int (MProd Bool Int)) =>
+      ((s.fst, s.snd.fst, s.snd.snd.fst) :
+        Int × Int × Bool)
+      (fun i (st : Int × Int × Bool) =>
         let b2zi : Int := forIn (m := Id) (List.range' 0 d 1) (0 : Int)
-          (fun p (acc : Int) => ForInStep.yield (acc + ds_new.fst[neighbors[i * d + p]!]!))
-        let pij := c₁ * ds_new.snd.snd.snd[i]! - c₂ * b2zi + c₃ * ds_new.snd.snd.fst
+          (fun p (acc : Int) => ForInStep.yield (acc + ds_new.snd.fst[neighbors[i * d + p]!]!))
+        let pij := c₁ * ds_new.fst[i]! - c₂ * b2zi + c₃ * ds_new.snd.snd.fst
         if i == j then
-          if st.snd.fst then ForInStep.yield ⟨st.fst, false, pij⟩
-          else if pij < st.snd.snd then ForInStep.yield ⟨st.fst, st.snd.fst, pij⟩
-          else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩
+          if st.snd.snd then ForInStep.yield (st.fst, pij, false)
+          else if pij < st.snd.fst then ForInStep.yield (st.fst, pij, st.snd.snd)
+          else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd)
         else if i < j then
           let absPij := if pij >= 0 then pij else -pij
-          if absPij > st.fst then ForInStep.yield ⟨absPij, st.snd.fst, st.snd.snd⟩
-          else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩
-        else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩)) by
+          if absPij > st.fst then ForInStep.yield (absPij, st.snd.fst, st.snd.snd)
+          else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd)
+        else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd))) by
     -- Use hpsd to close the struct+push goal via congrArg
-    exact congrArg (fun ps : MProd Int (MProd Bool Int) =>
-      (PSDChunkResult.mk ps.fst ps.snd.snd ps.snd.fst,
-       s.snd.fst.push ds_new.snd.fst)) hpsd
+    exact congrArg (fun ps : Int × Int × Bool =>
+      (PSDChunkResult.mk ps.fst ps.snd.fst ps.snd.snd,
+       s.snd.snd.snd.fst.push ds_new.snd.snd.snd)) hpsd
   -- Prove the PSD forIn equality via forIn_congr_body
   apply forIn_congr_body; intro i hi st
   rw [hbz_eq, hcs_eq, hzCol_eq i hi]
@@ -1022,7 +960,7 @@ theorem psdColumnStepScatter_eq_full (neighbors : Array Nat) (d : Nat)
   simp only [psdColumnStepScatter, psdColumnStepFull]
   -- Name the DS4 result from scatter
   set ds := forIn (m := Id) (List.range' 0 (j + 1) 1)
-    (⟨Array.replicate n (0 : Int), (0 : Int), (0 : Int), Array.replicate n (0 : Int)⟩ : DS4)
+    ((Array.replicate n (0 : Int), Array.replicate n (0 : Int), (0 : Int), (0 : Int)) : DS4)
     (ds4Body neighbors d entry j) with hds_def
   -- The fused decode in psdColumnStepFull produces (zCol, colSum, colNorm):
   set fusedResult := (Id.run do
@@ -1034,14 +972,14 @@ theorem psdColumnStepScatter_eq_full (neighbors : Array Nat) (d : Nat)
       arr := arr.set! k v; s := s + v; norm := norm + intAbs v
     return (arr, s, norm)) with hfused_def
   -- Key equalities:
-  -- 1. ds.fst = mulAdjPre neighbors fusedResult.1 n d (under NeighborSymm)
-  --    Actually, ds.fst = mulAdjPre neighbors (decodedZCol ...) n d, and
+  -- 1. ds.snd.fst = mulAdjPre neighbors fusedResult.1 n d (under NeighborSymm)
+  --    Actually, ds.snd.fst = mulAdjPre neighbors (decodedZCol ...) n d, and
   --    fusedResult.1 = decodedZCol (they're the same array).
-  -- 2. ds.snd.fst = fusedResult.2.2 (colNorm)
+  -- 2. ds.snd.snd.snd = fusedResult.2.2 (colNorm)
   -- 3. ds.snd.snd.fst = fusedResult.2.1 (colSum)
-  -- 4. ds.snd.snd.snd[i]! = fusedResult.1[i]! for i < j+1 (zCol entries)
+  -- 4. ds.fst[i]! = fusedResult.1[i]! for i < j+1 (zCol entries)
   -- Step 1: Show scatter colNorm = fused colNorm
-  have hcn : ds.snd.fst =
+  have hcn : ds.snd.snd.snd =
       Nat.fold (j + 1) (fun k _ acc => acc + intAbs (entry j k)) 0 := by
     rw [hds_def, ds4_colNorm_component]
     rw [forIn_range'_eq_fold (fun k (acc : Int) => acc + intAbs (entry j k))]
@@ -1049,7 +987,7 @@ theorem psdColumnStepScatter_eq_full (neighbors : Array Nat) (d : Nat)
   have hcn_fused : fusedResult.2.2 =
       Nat.fold (j + 1) (fun k _ acc => acc + intAbs (entry j k)) 0 := by
     rw [hfused_def, fused_norm_is_fold]
-  have hcolNorm_eq : ds.snd.fst = fusedResult.2.2 := by rw [hcn, hcn_fused]
+  have hcolNorm_eq : ds.snd.snd.snd = fusedResult.2.2 := by rw [hcn, hcn_fused]
   -- Step 2: Show scatter colSum = fused colSum
   have hcs : ds.snd.snd.fst =
       Nat.fold (j + 1) (fun k _ acc => acc + entry j k) 0 := by
@@ -1061,7 +999,7 @@ theorem psdColumnStepScatter_eq_full (neighbors : Array Nat) (d : Nat)
     rw [hfused_def, fused_sum_is_fold]
   have hcolSum_eq : ds.snd.snd.fst = fusedResult.2.1 := by rw [hcs, hcs_fused]
   -- Step 3: Show scatter bz = mulAdjPre neighbors (decodedZCol ...) n d (under NeighborSymm)
-  have hbz : ds.fst = mulAdjPre neighbors (decodedZCol entry n j) n d := by
+  have hbz : ds.snd.fst = mulAdjPre neighbors (decodedZCol entry n j) n d := by
     rw [hds_def]; exact ds4_fst_eq_mulAdjPre neighbors d entry n j hj hsym
   -- Step 4: Show fused zCol = decodedZCol
   -- fusedResult.1 = fused_arr_eq_unfused's result = unfused arr fold
@@ -1078,18 +1016,18 @@ theorem psdColumnStepScatter_eq_full (neighbors : Array Nat) (d : Nat)
     -- set! = setIfInBounds, so these are definitionally equal
     rfl
   -- Step 5: Show scatter zCol[i]! = fused zCol[i]! for i in range
-  -- ds.snd.snd.snd[i]! = decodedZCol[i]! = fusedResult.1[i]!
+  -- ds.fst[i]! = decodedZCol[i]! = fusedResult.1[i]!
   have hzCol_entry : ∀ i, i ∈ List.range' 0 (j + 1) 1 →
-      ds.snd.snd.snd[i]! = fusedResult.1[i]! := by
+      ds.fst[i]! = fusedResult.1[i]! := by
     intro i hi
     have hi_bound : i < j + 1 := by rw [List.mem_range'] at hi; omega
-    show ds.snd.snd.snd.getD i default = fusedResult.1.getD i default
-    show ds.snd.snd.snd.getD i 0 = fusedResult.1.getD i 0
+    show ds.fst.getD i default = fusedResult.1.getD i default
+    show ds.fst.getD i 0 = fusedResult.1.getD i 0
     rw [hds_def, ds4_zCol_getD neighbors d entry j
       (Array.replicate n 0) 0 0 (Array.replicate n 0) (by simp; omega) i hi_bound]
     rw [hzCol_arr, decodedZCol_getD entry n j hj i hi_bound]
-  -- Step 6: ds.fst = mulAdjPre neighbors fusedResult.1 n d
-  have hbz_fused : ds.fst = mulAdjPre neighbors fusedResult.1 n d := by
+  -- Step 6: ds.snd.fst = mulAdjPre neighbors fusedResult.1 n d
+  have hbz_fused : ds.snd.fst = mulAdjPre neighbors fusedResult.1 n d := by
     rw [hbz, hzCol_arr]
   -- Now assemble: the outputs are (PSDResult, colNorm) pairs
   -- First unfold the PSD loop structure on both sides:
@@ -1098,48 +1036,48 @@ theorem psdColumnStepScatter_eq_full (neighbors : Array Nat) (d : Nat)
   -- Rewrite scatter bz and colSum to match the full versions
   rw [hbz_fused, hcolSum_eq]
   -- Now both sides have the same bz (mulAdjPre) and colSum (fusedResult.2.1).
-  -- The only difference: ds.snd.snd.snd[i]! vs fusedResult.1[i]! inside lambdas,
-  -- and ds.snd.fst vs fusedResult.2.2 in the colNorm output.
+  -- The only difference: ds.fst[i]! vs fusedResult.1[i]! inside lambdas,
+  -- and ds.snd.snd.snd vs fusedResult.2.2 in the colNorm output.
   -- Rewrite colNorm:
   rw [hcolNorm_eq]
-  -- Now only ds.snd.snd.snd[i]! vs fusedResult.1[i]! remains inside PSD lambda.
+  -- Now only ds.fst[i]! vs fusedResult.1[i]! remains inside PSD lambda.
   -- Prove the PSD forIn equality via forIn_congr_body, then derive via congrArg.
   suffices hpsd :
     forIn (m := Id) (List.range' 0 (j + 1) 1)
-      (⟨state.epsMax, state.first, state.minDiag⟩ : MProd Int (MProd Bool Int))
-      (fun i (st : MProd Int (MProd Bool Int)) =>
+      ((state.epsMax, state.minDiag, state.first) : Int × Int × Bool)
+      (fun i (st : Int × Int × Bool) =>
         let b2zi : Int := forIn (m := Id) (List.range' 0 d 1) (0 : Int)
           (fun p (acc : Int) => ForInStep.yield
             (acc + (mulAdjPre neighbors fusedResult.1 n d)[neighbors[i * d + p]!]!))
-        let pij := c₁ * ds.snd.snd.snd[i]! - c₂ * b2zi + c₃ * fusedResult.2.1
+        let pij := c₁ * ds.fst[i]! - c₂ * b2zi + c₃ * fusedResult.2.1
         if i == j then
-          if st.snd.fst then ForInStep.yield ⟨st.fst, false, pij⟩
-          else if pij < st.snd.snd then ForInStep.yield ⟨st.fst, st.snd.fst, pij⟩
-          else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩
+          if st.snd.snd then ForInStep.yield (st.fst, pij, false)
+          else if pij < st.snd.fst then ForInStep.yield (st.fst, pij, st.snd.snd)
+          else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd)
         else if i < j then
           let absPij := if pij >= 0 then pij else -pij
-          if absPij > st.fst then ForInStep.yield ⟨absPij, st.snd.fst, st.snd.snd⟩
-          else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩
-        else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩) =
+          if absPij > st.fst then ForInStep.yield (absPij, st.snd.fst, st.snd.snd)
+          else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd)
+        else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd)) =
       forIn (m := Id) (List.range' 0 (j + 1) 1)
-      (⟨state.epsMax, state.first, state.minDiag⟩ : MProd Int (MProd Bool Int))
-      (fun i (st : MProd Int (MProd Bool Int)) =>
+      ((state.epsMax, state.minDiag, state.first) : Int × Int × Bool)
+      (fun i (st : Int × Int × Bool) =>
         let b2zi : Int := forIn (m := Id) (List.range' 0 d 1) (0 : Int)
           (fun p (acc : Int) => ForInStep.yield
             (acc + (mulAdjPre neighbors fusedResult.1 n d)[neighbors[i * d + p]!]!))
         let pij := c₁ * fusedResult.1[i]! - c₂ * b2zi + c₃ * fusedResult.2.1
         if i == j then
-          if st.snd.fst then ForInStep.yield ⟨st.fst, false, pij⟩
-          else if pij < st.snd.snd then ForInStep.yield ⟨st.fst, st.snd.fst, pij⟩
-          else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩
+          if st.snd.snd then ForInStep.yield (st.fst, pij, false)
+          else if pij < st.snd.fst then ForInStep.yield (st.fst, pij, st.snd.snd)
+          else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd)
         else if i < j then
           let absPij := if pij >= 0 then pij else -pij
-          if absPij > st.fst then ForInStep.yield ⟨absPij, st.snd.fst, st.snd.snd⟩
-          else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩
-        else ForInStep.yield ⟨st.fst, st.snd.fst, st.snd.snd⟩) by
+          if absPij > st.fst then ForInStep.yield (absPij, st.snd.fst, st.snd.snd)
+          else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd)
+        else ForInStep.yield (st.fst, st.snd.fst, st.snd.snd)) by
     -- Close the Prod goal using hpsd
     exact congrArg (fun ps =>
-      (PSDChunkResult.mk ps.fst ps.snd.snd ps.snd.fst, fusedResult.2.2)) hpsd
+      (PSDChunkResult.mk ps.fst ps.snd.fst ps.snd.snd, fusedResult.2.2)) hpsd
   -- Prove the PSD forIn equality
   apply forIn_congr_body; intro i hi st
   rw [hzCol_entry i hi]
@@ -1308,12 +1246,12 @@ def recCheck {α : Type} (check : α → Int → Bool) (step : α → Int → In
 theorem list_forIn_neg_break_eq_recCheck
     {α : Type} (check : α → Int → Bool) (step : α → Int → Int)
     (l : List α) (prefSum : Int) :
-    let body : α → MProd (Option Bool) Int → Id (ForInStep (MProd (Option Bool) Int)) :=
+    let body : α → Option Bool × Int → Id (ForInStep (Option Bool × Int)) :=
       fun i r =>
-        if !(check i r.snd) then ForInStep.done ⟨some false, r.snd⟩
-        else ForInStep.yield ⟨none, step i r.snd⟩
-    let result := forIn (m := Id) l ⟨(none : Option Bool), prefSum⟩ body
-    (match result.fst with | none => true | some a => a) =
+        if !(check i r.snd) then ForInStep.done (some false, r.snd)
+        else ForInStep.yield (none, step i r.snd)
+    let result := forIn (m := Id) l ((none : Option Bool), prefSum) body
+    (match result.fst with | some a => a | none => true) =
     recCheck check step l prefSum := by
   induction l generalizing prefSum with
   | nil =>
@@ -1368,11 +1306,14 @@ theorem prefixSumLoop_eq_checkPerRow
     checkPerRow entry n ε mdpe n 0 0 := by
   simp only [Id.run, bind, pure, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
     Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one]
-  erw [list_forIn_neg_break_eq_recCheck
+  have h := (list_forIn_neg_break_eq_recCheck
     (fun i s => decide (entry i i * mdpe > ε * (s + (↑(n - i) : Int) * getNorm i)))
     (fun i s => s + getNorm i)
-    (List.range' 0 n 1) 0]
-  exact recCheck_range_eq_checkPerRow entry n ε mdpe getNorm hNorm n 0 0 (by omega)
+    (List.range' 0 n 1) 0).trans
+    (recCheck_range_eq_checkPerRow entry n ε mdpe getNorm hNorm n 0 0 (by omega))
+  -- The two `match`es use different auxiliary matchers, so split instead of unifying
+  refine Eq.trans ?_ h
+  split <;> rename_i heq <;> rw [heq]
 
 /-! **Fused map projection** -/
 
@@ -1397,9 +1338,9 @@ theorem getD_set!_eq' (arr : Array Int) (j : Nat) (v : Int)
     (hj : j < arr.size) : (arr.set! j v).getD j 0 = v := by
   show (arr.setIfInBounds j v).getD j 0 = v
   have hsz : j < (arr.setIfInBounds j v).size := by rw [Array.size_setIfInBounds]; exact hj
-  unfold Array.getD; rw [dif_pos hsz]
+  unfold Array.getD; rw [dite_eq_left hsz]
   show (arr.setIfInBounds j v)[j] = v
-  rw [Array.getElem_setIfInBounds hj, if_pos rfl]
+  rw [Array.getElem_setIfInBounds hj, ite_eq_left rfl]
 
 theorem getD_set!_ne' (arr : Array Int) (p j : Nat) (v : Int) (hne : p ≠ j) :
     (arr.set! p v).getD j 0 = arr.getD j 0 := by
@@ -1407,16 +1348,16 @@ theorem getD_set!_ne' (arr : Array Int) (p j : Nat) (v : Int) (hne : p ≠ j) :
   unfold Array.getD
   by_cases hj : j < arr.size
   · have hsz : j < (arr.setIfInBounds p v).size := by rw [Array.size_setIfInBounds]; exact hj
-    rw [dif_pos hsz, dif_pos hj]; show (arr.setIfInBounds p v)[j] = arr[j]
-    rw [Array.getElem_setIfInBounds hj, if_neg hne]
+    rw [dite_eq_left hsz, dite_eq_left hj]; show (arr.setIfInBounds p v)[j] = arr[j]
+    rw [Array.getElem_setIfInBounds hj, ite_eq_right hne]
   · have hsz : ¬(j < (arr.setIfInBounds p v).size) := by rw [Array.size_setIfInBounds]; exact hj
-    rw [dif_neg hsz, dif_neg hj]
+    rw [dite_eq_right hsz, dite_eq_right hj]
 
 /-- Inner scatter fold preserves array size. -/
 theorem scatter_size {n : Nat} (cols : List (Fin n))
     (chunkNorms : Array Int) (norms : Array Int) (ki : Nat) :
-    (cols.foldl (fun (s : MProd Nat (Array Int)) (x : Fin n) =>
-      ⟨s.fst + 1, s.snd.set! x.val chunkNorms[s.fst]!⟩) ⟨ki, norms⟩).snd.size = norms.size := by
+    (cols.foldl (fun (s : Array Int × Nat) (x : Fin n) =>
+      (s.fst.set! x.val chunkNorms[s.snd]!, s.snd + 1)) (norms, ki)).fst.size = norms.size := by
   induction cols generalizing ki norms with
   | nil => simp [List.foldl]
   | cons col rest ih => simp only [List.foldl_cons]; rw [ih]; exact Array.size_setIfInBounds
@@ -1425,8 +1366,8 @@ theorem scatter_size {n : Nat} (cols : List (Fin n))
 theorem scatter_preserves {n : Nat} (cols : List (Fin n))
     (chunkNorms : Array Int) (norms : Array Int) (ki : Nat) (j : Nat)
     (hj_not : j ∉ cols.map Fin.val) :
-    (cols.foldl (fun (s : MProd Nat (Array Int)) (x : Fin n) =>
-      ⟨s.fst + 1, s.snd.set! x.val chunkNorms[s.fst]!⟩) ⟨ki, norms⟩).snd.getD j 0 =
+    (cols.foldl (fun (s : Array Int × Nat) (x : Fin n) =>
+      (s.fst.set! x.val chunkNorms[s.snd]!, s.snd + 1)) (norms, ki)).fst.getD j 0 =
     norms.getD j 0 := by
   induction cols generalizing ki norms with
   | nil => simp [List.foldl]
@@ -1444,8 +1385,8 @@ theorem scatter_correct {n : Nat} (cols : List (Fin n))
     (hsize : j < norms.size)
     (hval : ∀ (idx : Nat) (hidx : idx < cols.length),
       cols[idx].val = j → chunkNorms.getD (ki + idx) 0 = v) :
-    (cols.foldl (fun (s : MProd Nat (Array Int)) (x : Fin n) =>
-      ⟨s.fst + 1, s.snd.set! x.val chunkNorms[s.fst]!⟩) ⟨ki, norms⟩).snd.getD j 0 = v := by
+    (cols.foldl (fun (s : Array Int × Nat) (x : Fin n) =>
+      (s.fst.set! x.val chunkNorms[s.snd]!, s.snd + 1)) (norms, ki)).fst.getD j 0 = v := by
   induction cols generalizing ki norms with
   | nil => simp at hj_in
   | cons col rest ih =>
@@ -1513,7 +1454,7 @@ theorem flattenNorms_eq_zColNormPure {n : Nat}
       rw [Array.length_toList] at this; omega
     -- getD idx 0 = toList[idx] (when in bounds)
     have h1 : results[ci]!.2.getD idx 0 = results[ci]!.2[idx] := by
-      unfold Array.getD; rw [dif_pos hlen]; rfl
+      unfold Array.getD; rw [dite_eq_left hlen]; rfl
     have h2 : results[ci]!.2[idx] = results[ci]!.2.toList[idx]'(by rw [Array.length_toList]; exact hlen) :=
       (Array.getElem_toList ..).symm
     rw [h1, h2]; simp only [hsnd, List.getElem_map]
@@ -1528,9 +1469,9 @@ theorem flattenNorms_eq_zColNormPure {n : Nat}
   -- Define step function (proof-free, for clean Nat.fold induction)
   let stepFn : Nat → Array Int → Array Int := fun ci norms =>
     (partition[ci]!.toList.foldl
-      (fun (s : MProd Nat (Array Int)) (x : Fin n) =>
-        ⟨s.fst + 1, s.snd.set! x.val results[ci]!.snd[s.fst]!⟩)
-      ⟨0, norms⟩).snd
+      (fun (s : Array Int × Nat) (x : Fin n) =>
+        (s.fst.set! x.val results[ci]!.snd[s.snd]!, s.snd + 1))
+      (norms, 0)).fst
   erw [forIn_range'_eq_fold (fun ci norms => stepFn ci norms)]
   simp only [Nat.zero_add]
   -- Step 3: Fold invariant by induction

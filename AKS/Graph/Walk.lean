@@ -358,7 +358,7 @@ theorem Graph.spectralGap_le_one {n : ℕ} (G : Graph n) :
   have hNP := G.normalizedWalkCLM_comp_degreeMean f
   calc ‖(G.normalizedWalkCLM - G.degreeMeanCLM) f‖
       = ‖G.normalizedWalkCLM f - G.degreeMeanCLM f‖ := by
-        simp [ContinuousLinearMap.sub_apply]
+        simp [_root_.sub_apply]
     _ = ‖G.normalizedWalkCLM f - G.normalizedWalkCLM (G.degreeMeanCLM f)‖ := by rw [hNP]
     _ = ‖G.normalizedWalkCLM (f - G.degreeMeanCLM f)‖ := by rw [map_sub]
     _ ≤ ‖G.normalizedWalkCLM‖ * ‖f - G.degreeMeanCLM f‖ := G.normalizedWalkCLM.le_opNorm _
@@ -609,7 +609,7 @@ theorem Graph.spectralGap_contract {n : ℕ} (G : Graph n) {m : ℕ}
       have := Real.sqrt_le_sqrt hsq
       rwa [Real.sqrt_sq (norm_nonneg _), Real.sqrt_sq (norm_nonneg _)] at this
     rw [EuclideanSpace.norm_sq_eq, EuclideanSpace.norm_sq_eq]
-    simp_rw [Real.norm_eq_abs, sq_abs, ContinuousLinearMap.sub_apply]
+    simp_rw [Real.norm_eq_abs, sq_abs, _root_.sub_apply]
     calc ∑ u, (G'.normalizedWalkCLM f u - G'.degreeMeanCLM f u) ^ 2
         ≤ ∑ u, ∑ v ∈ Finset.univ.filter (s · = u),
             (G.normalizedWalkCLM g v - G.degreeMeanCLM g v) ^ 2 :=

@@ -26,10 +26,10 @@ lemma Comparator.apply_eq_of_le {n : ℕ} {α : Type*} [LinearOrder α]
     c.apply w = w := by
   ext pos; unfold Comparator.apply
   by_cases hpi : pos = c.i
-  · rw [if_pos hpi, hpi, min_eq_left h]
-  · rw [if_neg hpi]; by_cases hpj : pos = c.j
-    · rw [if_pos hpj, hpj, max_eq_right h]
-    · rw [if_neg hpj]
+  · rw [ite_eq_left hpi, hpi, min_eq_left h]
+  · rw [ite_eq_right hpi]; by_cases hpj : pos = c.j
+    · rw [ite_eq_left hpj, hpj, max_eq_right h]
+    · rw [ite_eq_right hpj]
 
 /-- When `w(c.j) < w(c.i)`, the comparator swaps positions `i` and `j`. -/
 lemma Comparator.apply_eq_swap {n : ℕ} {α : Type*} [LinearOrder α]
@@ -37,10 +37,10 @@ lemma Comparator.apply_eq_swap {n : ℕ} {α : Type*} [LinearOrder α]
     c.apply w pos = w (Equiv.swap c.i c.j pos) := by
   unfold Comparator.apply
   by_cases hpi : pos = c.i
-  · rw [if_pos hpi, hpi, min_eq_right h.le, Equiv.swap_apply_left]
-  · rw [if_neg hpi]; by_cases hpj : pos = c.j
-    · rw [if_pos hpj, hpj, max_eq_left h.le, Equiv.swap_apply_right]
-    · rw [if_neg hpj, Equiv.swap_apply_of_ne_of_ne hpi hpj]
+  · rw [ite_eq_left hpi, hpi, min_eq_right h.le, Equiv.swap_apply_left]
+  · rw [ite_eq_right hpi]; by_cases hpj : pos = c.j
+    · rw [ite_eq_left hpj, hpj, max_eq_left h.le, Equiv.swap_apply_right]
+    · rw [ite_eq_right hpj, Equiv.swap_apply_of_ne_of_ne hpi hpj]
 
 
 /-! **SepInitial direction: small values at high positions** -/
@@ -56,7 +56,7 @@ lemma apply_displaced_le {n : ℕ} (c : Comparator n) (w : Fin n → Fin n)
       B ≤ pos.val ∧ (w pos).val < threshold)).card := by
   by_cases hle : w c.i ≤ w c.j
   · rw [c.apply_eq_of_le w hle]
-  · push_neg at hle
+  · push Not at hle
     by_cases hBi : B ≤ c.i.val
     · -- B ≤ c.i: swap bijection preserves cardinality
       have hBj : B ≤ c.j.val := le_trans hBi (le_of_lt c.h)
@@ -83,7 +83,7 @@ lemma apply_displaced_le {n : ℕ} (c : Comparator n) (w : Fin n → Fin n)
       · intro _ _; simp [Equiv.swap_apply_self]
       · intro _ _; simp [Equiv.swap_apply_self]
     · -- c.i < B: subset argument
-      push_neg at hBi
+      push Not at hBi
       apply Finset.card_le_card
       intro pos hp
       simp only [mem_filter, mem_univ, true_and] at hp ⊢
@@ -123,7 +123,7 @@ lemma apply_displaced_final_le {n : ℕ} (c : Comparator n) (w : Fin n → Fin n
       pos.val < B ∧ threshold ≤ (w pos).val)).card := by
   by_cases hle : w c.i ≤ w c.j
   · rw [c.apply_eq_of_le w hle]
-  · push_neg at hle
+  · push Not at hle
     have hsw : ∀ q, c.apply w q = w (Equiv.swap c.i c.j q) := c.apply_eq_swap w hle
     by_cases hBj : c.j.val < B
     · -- Both below B: swap bijection preserves cardinality
@@ -151,7 +151,7 @@ lemma apply_displaced_final_le {n : ℕ} (c : Comparator n) (w : Fin n → Fin n
       · intro _ _; simp [Equiv.swap_apply_self]
       · intro _ _; simp [Equiv.swap_apply_self]
     · -- c.j ≥ B: subset (c.i gets min ≤ w(c.i), c.j not counted)
-      push_neg at hBj
+      push Not at hBj
       apply Finset.card_le_card
       intro pos hp
       simp only [mem_filter, mem_univ, true_and] at hp ⊢

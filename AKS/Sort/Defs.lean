@@ -80,22 +80,22 @@ theorem Comparator.apply_injective {n : ℕ} {α : Type*} [LinearOrder α]
     suffices heq : c.apply v = v by rw [heq]; exact hv
     ext k; unfold Comparator.apply
     by_cases hki : k = c.i
-    · subst hki; rw [if_pos rfl, min_eq_left h]
-    · rw [if_neg hki]
+    · subst hki; rw [ite_eq_left rfl, min_eq_left h]
+    · rw [ite_eq_right hki]
       by_cases hkj : k = c.j
-      · subst hkj; rw [if_pos rfl, max_eq_right h]
-      · rw [if_neg hkj]
+      · subst hkj; rw [ite_eq_left rfl, max_eq_right h]
+      · rw [ite_eq_right hkj]
   · -- Swap: c.apply v = v ∘ Equiv.swap c.i c.j
-    push_neg at h
+    push Not at h
     suffices heq : c.apply v = v ∘ ⇑(Equiv.swap c.i c.j) by
       rw [heq]; exact hv.comp (Equiv.injective _)
     ext k; unfold Comparator.apply; simp only [Function.comp]
     by_cases hki : k = c.i
-    · subst hki; rw [if_pos rfl, min_eq_right h.le, Equiv.swap_apply_left]
-    · rw [if_neg hki]
+    · subst hki; rw [ite_eq_left rfl, min_eq_right h.le, Equiv.swap_apply_left]
+    · rw [ite_eq_right hki]
       by_cases hkj : k = c.j
-      · subst hkj; rw [if_pos rfl, max_eq_left h.le, Equiv.swap_apply_right]
-      · rw [if_neg hkj, Equiv.swap_apply_of_ne_of_ne hki hkj]
+      · subst hkj; rw [ite_eq_left rfl, max_eq_left h.le, Equiv.swap_apply_right]
+      · rw [ite_eq_right hkj, Equiv.swap_apply_of_ne_of_ne hki hkj]
 
 /-- Executing a comparator network preserves injectivity. -/
 theorem ComparatorNetwork.exec_injective {n : ℕ} {α : Type*} [LinearOrder α]
@@ -120,11 +120,11 @@ private theorem Comparator.apply_comp_mono {n : ℕ} {α β : Type*} [LinearOrde
   ext k
   simp only [Comparator.apply, Function.comp]
   by_cases hki : k = c.i
-  · subst hki; rw [if_pos rfl, if_pos rfl, hg.map_min]
-  · rw [if_neg hki, if_neg hki]
+  · subst hki; rw [ite_eq_left rfl, ite_eq_left rfl, hg.map_min]
+  · rw [ite_eq_right hki, ite_eq_right hki]
     by_cases hkj : k = c.j
-    · subst hkj; rw [if_pos rfl, if_pos rfl, hg.map_max]
-    · rw [if_neg hkj, if_neg hkj]
+    · subst hkj; rw [ite_eq_left rfl, ite_eq_left rfl, hg.map_max]
+    · rw [ite_eq_right hkj, ite_eq_right hkj]
 
 /-- Monotone functions commute with comparator network execution:
     `net.exec (g ∘ v) = g ∘ (net.exec v)` when `g` is monotone.
@@ -161,7 +161,7 @@ theorem foldl_comparators_outside {n : ℕ} {α : Type*} [LinearOrder α]
     simp only [List.foldl_cons]
     have ⟨hji, hjj⟩ := hj c (.head cs)
     have hstep : c.apply v j = v j := by
-      unfold Comparator.apply; rw [if_neg hji, if_neg hjj]
+      unfold Comparator.apply; rw [ite_eq_right hji, ite_eq_right hjj]
     rw [ih (c.apply v) (fun c' hc' => hj c' (.tail c hc')), hstep]
 
 /-- A shifted+embedded network does not modify positions outside its range. -/
@@ -196,20 +196,20 @@ private theorem shifted_comparator_localView {m n : ℕ} {α : Type*} [LinearOrd
   · -- j = c.i: both sides give min
     have h_eq_i : (⟨offset + j.val, by have := j.isLt; omega⟩ : Fin n) = c'.i := by
       ext; dsimp [c']; rw [hji]
-    rw [if_pos h_eq_i, if_pos hji]
+    rw [ite_eq_left h_eq_i, ite_eq_left hji]
   · have hne_i : (⟨offset + j.val, by have := j.isLt; omega⟩ : Fin n) ≠ c'.i := by
       intro heq; apply hji; ext
       have := congr_arg Fin.val heq; dsimp [c'] at this; omega
-    rw [if_neg hne_i, if_neg hji]
+    rw [ite_eq_right hne_i, ite_eq_right hji]
     by_cases hjj : j = c.j
     · -- j = c.j: both sides give max
       have h_eq_j : (⟨offset + j.val, by have := j.isLt; omega⟩ : Fin n) = c'.j := by
         ext; dsimp [c']; rw [hjj]
-      rw [if_pos h_eq_j, if_pos hjj]
+      rw [ite_eq_left h_eq_j, ite_eq_left hjj]
     · have hne_j : (⟨offset + j.val, by have := j.isLt; omega⟩ : Fin n) ≠ c'.j := by
         intro heq; apply hjj; ext
         have := congr_arg Fin.val heq; dsimp [c'] at this; omega
-      rw [if_neg hne_j, if_neg hjj]
+      rw [ite_eq_right hne_j, ite_eq_right hjj]
 
 /-- A shifted+embedded network acts on positions within its range `[offset, offset+m)`
     exactly as the original network on the local view. -/
@@ -277,13 +277,13 @@ private theorem scattered_comparator_localView {m n : ℕ} {α : Type*} [LinearO
   funext j
   simp only [Comparator.apply, Function.comp]
   by_cases hji : j = c.i
-  · subst hji; rw [if_pos rfl, if_pos rfl]
+  · subst hji; rw [ite_eq_left rfl, ite_eq_left rfl]
   · have hne_i : f j ≠ f c.i := fun h ↦ hji (f.injective h)
-    rw [if_neg hne_i, if_neg hji]
+    rw [ite_eq_right hne_i, ite_eq_right hji]
     by_cases hjj : j = c.j
-    · subst hjj; rw [if_pos rfl, if_pos rfl]
+    · subst hjj; rw [ite_eq_left rfl, ite_eq_left rfl]
     · have hne_j : f j ≠ f c.j := fun h ↦ hjj (f.injective h)
-      rw [if_neg hne_j, if_neg hjj]
+      rw [ite_eq_right hne_j, ite_eq_right hjj]
 
 /-- A scatter-embedded network acts on positions within its range `f(i)`
     exactly as the original network on the local view `v ∘ f`. -/

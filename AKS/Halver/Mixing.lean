@@ -137,7 +137,7 @@ theorem expander_mixing_lemma {n d : ℕ} (G : RegularGraph n d)
       - ↑S.card * ↑T.card / ↑n =
       @inner ℝ _ _ (indicatorVec S)
         ((G.walkCLM - meanCLM n) (indicatorVec T)) := by
-    rw [ContinuousLinearMap.sub_apply, inner_sub_right,
+    rw [_root_.sub_apply, inner_sub_right,
       inner_indicatorVec_walkCLM, inner_indicatorVec_meanCLM]
   rw [key]
   -- Apply Cauchy-Schwarz + operator norm, then substitute indicator norms

@@ -17,7 +17,7 @@ module
 -/
 
 public import AKS.Separator.FromHalver
-public import AKS.Halver.General
+public import AKS.Halver.LPSFamily
 public import AKS.Sort.Displaced
 
 @[expose] public section
@@ -44,7 +44,7 @@ lemma sepTotalLayers_pos (γ : ℚ) : 0 < sepTotalLayers γ := by
     `m₀ ≥ γ·n`, and `n = 2m`. -/
 lemma numSepLevels_coverage (γ : ℚ) (hγ : 0 < γ) :
     (2 : ℚ) ^ (numSepLevels γ + 1) * γ ≥ 1 := by
-  unfold numSepLevels; rw [if_pos hγ]
+  unfold numSepLevels; rw [ite_eq_left hγ]
   set c := ⌈(1 : ℚ) / (2 * γ)⌉₊
   rw [pow_succ]
   suffices h : (2 : ℚ) ^ Nat.clog 2 c * (2 * γ) ≥ 1 by linarith
@@ -95,7 +95,7 @@ def separatorNet (γ ε : ℚ) (_hγ : 0 < γ) (hε : 0 < ε)
   let t := sepTotalLayers γ
   let ε₀ := ε / ↑t
   have hε₀ : (0 : ℚ) < ε₀ := div_pos hε (Nat.cast_pos.mpr (sepTotalLayers_pos γ))
-  let family := halvers ε₀ hε₀
+  let family := LPS.halversAt ε₀ hε₀
   let n := 2 * m
   let m₀ := sepBaseChunk γ n
   { comparators :=
@@ -113,7 +113,7 @@ def separatorDepth (γ ε : ℚ) (_hγ : 0 < γ) (hε : 0 < ε) : ℕ :=
   let t := sepTotalLayers γ
   let ε₀ := ε / ↑t
   have hε₀ : (0 : ℚ) < ε₀ := div_pos hε (Nat.cast_pos.mpr (sepTotalLayers_pos γ))
-  (2 * (numSepLevels γ + 1) + 1) * (halvers ε₀ hε₀).depth
+  (2 * (numSepLevels γ + 1) + 1) * (LPS.halversAt ε₀ hε₀).depth
 
 
 /-! **Separator Property** -/
@@ -204,13 +204,13 @@ lemma depth_sepLevelComparators_le {n : ℕ}
     _ ≤ d + d := by
         apply Nat.add_le_add
         · by_cases hp : 0 + 2 * halfLen ≤ n
-          · rw [dif_pos hp]
+          · rw [dite_eq_left hp]
             exact (depth_shiftEmbed_le (halverNet halfLen) n 0 hp).trans (hd _)
-          · rw [dif_neg hp]; simp [ComparatorNetwork.depth]
+          · rw [dite_eq_right hp]; simp [ComparatorNetwork.depth]
         · by_cases hs : (n - 2 * halfLen) + 2 * halfLen ≤ n
-          · rw [dif_pos hs]
+          · rw [dite_eq_left hs]
             exact (depth_shiftEmbed_le (halverNet halfLen) n _ hs).trans (hd _)
-          · rw [dif_neg hs]; simp [ComparatorNetwork.depth]
+          · rw [dite_eq_right hs]; simp [ComparatorNetwork.depth]
     _ = 2 * d := by omega
 
 
@@ -221,7 +221,7 @@ theorem separatorNet_depth_le (γ ε : ℚ) (hγ : 0 < γ) (hε : 0 < ε) (m : �
   set t := sepTotalLayers γ
   set ε₀ := ε / ↑t
   set hε₀ : (0 : ℚ) < ε₀ := div_pos hε (Nat.cast_pos.mpr (sepTotalLayers_pos γ))
-  set family := halvers ε₀ hε₀
+  set family := LPS.halversAt ε₀ hε₀
   set n := 2 * m
   set m₀ := sepBaseChunk γ n
   set K := numSepLevels γ + 1
@@ -251,7 +251,7 @@ theorem separatorNet_depth_le (γ ε : ℚ) (hγ : 0 < γ) (hε : 0 < ε) (m : �
         rw [List.map_reverse, List.sum_reverse]
     _ ≤ family.depth + K * (2 * family.depth) := by
         apply Nat.add_le_add_left
-        have hbound := List.sum_le_card_nsmul
+        have hbound := List.sum_le_length_nsmul
           ((List.range K).map (fun k ↦
             (⟨sepLevelComparators n family.net m₀ k⟩ :
               ComparatorNetwork (2 * m)).depth))
@@ -272,7 +272,7 @@ theorem numSepLevels_antitone {γ₁ γ₂ : ℚ} (hγ₁ : 0 < γ₁) (h : γ�
     numSepLevels γ₂ ≤ numSepLevels γ₁ := by
   have hγ₂ : 0 < γ₂ := lt_of_lt_of_le hγ₁ h
   unfold numSepLevels
-  rw [if_pos hγ₁, if_pos hγ₂]
+  rw [ite_eq_left hγ₁, ite_eq_left hγ₂]
   apply Nat.clog_mono_right
   apply Nat.ceil_mono
   apply div_le_div_of_nonneg_left (by norm_num : (0:ℚ) < 1).le
@@ -281,7 +281,7 @@ theorem numSepLevels_antitone {γ₁ γ₂ : ℚ} (hγ₁ : 0 < γ₁) (h : γ�
 
 /-- `separatorDepth` is antitone in γ: larger γ → fewer levels and larger per-layer ε₀ → less depth.
     Uses `numSepLevels_antitone` (both the level-count factor and the total-layers denominator)
-    and `halverDepth_antitone` (larger ε₀ → fewer squarings → less depth). -/
+    and `LPS.halversAt_depth_antitone` (larger ε₀ → no deeper halvers). -/
 theorem separatorDepth_antitone {γ₁ γ₂ : ℚ} (hγ₁ : 0 < γ₁) (hγ₂ : 0 < γ₂) (h : γ₁ ≤ γ₂)
     {ε : ℚ} (hε : 0 < ε) :
     separatorDepth γ₂ ε hγ₂ hε ≤ separatorDepth γ₁ ε hγ₁ hε := by
@@ -293,7 +293,7 @@ theorem separatorDepth_antitone {γ₁ γ₂ : ℚ} (hγ₁ : 0 < γ₁) (hγ₂
     have ht : sepTotalLayers γ₂ ≤ sepTotalLayers γ₁ := by
       unfold sepTotalLayers; have := numSepLevels_antitone hγ₁ h; omega
     have ht₂_pos := sepTotalLayers_pos γ₂
-    apply halverDepth_antitone
+    apply LPS.halversAt_depth_antitone
     exact div_le_div_of_nonneg_left hε.le
       (Nat.cast_pos.mpr ht₂_pos)
       (by exact_mod_cast ht)

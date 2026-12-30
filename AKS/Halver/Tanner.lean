@@ -145,7 +145,7 @@ theorem norm_sq_walk_indicatorVec_le {n d : ℕ} (G : RegularGraph n d)
   -- Orthogonality helper: P applied to (W-P)f is zero
   have hPA_f : meanCLM n ((G.walkCLM - meanCLM n) f) = 0 := by
     show (meanCLM n * (G.walkCLM - meanCLM n)) f = 0
-    rw [hPA, ContinuousLinearMap.zero_apply]
+    rw [hPA, _root_.zero_apply]
   -- Orthogonality: ⟨Pf, (W-P)f⟩ = 0 (via P self-adjoint + P(W-P) = 0)
   have hortho : @inner ℝ _ _ (meanCLM n f) ((G.walkCLM - meanCLM n) f) = 0 := by
     have h1 := ContinuousLinearMap.adjoint_inner_left
@@ -154,14 +154,14 @@ theorem norm_sq_walk_indicatorVec_le {n d : ℕ} (G : RegularGraph n d)
     rw [real_inner_comm, ← h1, hPA_f, inner_zero_left]
   -- Decompose: Wf = Pf + (W-P)f
   have hdecomp : G.walkCLM f = meanCLM n f + (G.walkCLM - meanCLM n) f := by
-    simp only [ContinuousLinearMap.sub_apply]; abel
+    simp only [_root_.sub_apply]; abel
   -- Pythagorean: ‖Wf‖² = ‖Pf‖² + ‖(W-P)f‖²
   have hpyth : ‖G.walkCLM f‖ ^ 2 =
       ‖meanCLM n f‖ ^ 2 + ‖(G.walkCLM - meanCLM n) f‖ ^ 2 := by
     rw [hdecomp, norm_add_sq_real, hortho, mul_zero, add_zero]
   -- (W-P)(Pf) = 0 (from WP=P and P²=P)
   have hAPf : (G.walkCLM - meanCLM n) (meanCLM n f) = 0 := by
-    simp only [ContinuousLinearMap.sub_apply]
+    simp only [_root_.sub_apply]
     rw [walkCLM_comp_meanCLM G hd f]
     have : meanCLM n (meanCLM n f) = meanCLM n f := by
       show (meanCLM n * meanCLM n) f = meanCLM n f; rw [meanCLM_idempotent]
@@ -268,7 +268,7 @@ theorem tanner_bound {n d : ℕ} (G : RegularGraph n d) (hd : 0 < d) (hn : 0 < n
         (mul_nonneg (Nat.cast_nonneg N.card) (le_of_lt (sq_pos_of_pos hd_r))),
       sq_nonneg ‖G.walkCLM (indicatorVec T)‖]
   -- Cancel d²·|T| (both positive): |T|·n ≤ |N|·(...)
-  by_contra h; push_neg at h
+  by_contra h; push Not at h
   linarith [mul_lt_mul_of_pos_left h (mul_pos (sq_pos_of_pos hd_r) hT_r)]
 
 
@@ -341,7 +341,7 @@ theorem Graph.norm_sq_volIndicatorVec {n : ℕ} (G : Graph n) (T : Finset (Fin n
   simp_rw [mul_ite, mul_one, mul_zero, sq, ite_mul, zero_mul, mul_ite, mul_zero,
     Real.mul_self_sqrt (Nat.cast_nonneg _)]
   rw [Finset.sum_ite_mem, Finset.univ_inter]
-  exact Finset.sum_congr rfl (fun v hv ↦ if_pos hv)
+  exact Finset.sum_congr rfl (fun v hv ↦ ite_eq_left hv)
 
 /-- The normalized walk operator on the volume indicator gives codeg/√deg. -/
 theorem Graph.normalizedWalkCLM_volIndicatorVec {n : ℕ} (G : Graph n)
@@ -419,10 +419,10 @@ private theorem norm_sq_walk_volIndicatorVec_le {n : ℕ} (G : Graph n) (hh : 0 
     rw [G.degreeMeanCLM_isSelfAdjoint.adjoint_eq] at h1
     rw [real_inner_comm, ← h1]
     show @inner ℝ _ _ ((P_op * (N_op - P_op)) φ) φ = 0
-    rw [hPA, ContinuousLinearMap.zero_apply, inner_zero_left]
+    rw [hPA, _root_.zero_apply, inner_zero_left]
   -- Decompose: Nφ = Pφ + (N-P)φ
   have hdecomp : N_op φ = P_op φ + (N_op - P_op) φ := by
-    simp only [ContinuousLinearMap.sub_apply]; abel
+    simp only [_root_.sub_apply]; abel
   -- Pythagorean: ‖Nφ‖² = ‖Pφ‖² + ‖(N-P)φ‖²
   have hpyth : ‖N_op φ‖ ^ 2 = ‖P_op φ‖ ^ 2 + ‖(N_op - P_op) φ‖ ^ 2 := by
     rw [hdecomp, norm_add_sq_real, hortho, mul_zero, add_zero]
@@ -445,7 +445,7 @@ private theorem norm_sq_walk_volIndicatorVec_le {n : ℕ} (G : Graph n) (hh : 0 
     rw [hsd']; field_simp
   -- (N-P)(Pφ) = 0
   have hAPf : (N_op - P_op) (P_op φ) = 0 := by
-    simp only [ContinuousLinearMap.sub_apply]
+    simp only [_root_.sub_apply]
     rw [G.normalizedWalkCLM_comp_degreeMean φ]
     show P_op φ - (P_op * P_op) φ = 0
     rw [G.degreeMeanCLM_idempotent, sub_self]
@@ -563,7 +563,7 @@ theorem Graph.tanner_bound_vol {n : ℕ} (G : Graph n) (hh : 0 < G.halfs)
     nlinarith [sq_nonneg ‖G.normalizedWalkCLM (G.volIndicatorVec T)‖,
       Finset.sum_nonneg (fun v (_ : v ∈ NT) ↦ Nat.cast_nonneg (α := ℝ) (G.deg v))]
   -- Cancel vol(T): vol(T) · halfs ≤ vol(NT) · (...)
-  by_contra h; push_neg at h
+  by_contra h; push Not at h
   linarith [mul_lt_mul_of_pos_left h hT_vol]
 
 /-- **Cardinality Tanner bound** for general graphs with bounded degree ratio:

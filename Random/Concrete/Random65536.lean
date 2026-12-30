@@ -15,6 +15,7 @@ module
 -/
 
 public import Random.Bridge.Bridge
+public meta import Random.Cert
 public import Random.Bridge.Read
 
 namespace Random65536

@@ -9,6 +9,7 @@ module
 -/
 
 public import Random.Bridge.Bridge
+public meta import Random.Cert
 public import Random.Bridge.Read
 public import Random.Concrete.Rot20736a
 public import Random.Concrete.Rot20736b

@@ -179,20 +179,20 @@ lemma comparator_preserves_count {n : ℕ}
       have heq : c.apply v = v := by
         ext p; unfold Comparator.apply
         by_cases hpi : p = c.i
-        · subst hpi; rw [if_pos rfl, min_eq_left hle]
-        · rw [if_neg hpi]; by_cases hpj : p = c.j
-          · subst hpj; rw [if_pos rfl, max_eq_right hle]
-          · rw [if_neg hpj]
+        · subst hpi; rw [ite_eq_left rfl, min_eq_left hle]
+        · rw [ite_eq_right hpi]; by_cases hpj : p = c.j
+          · subst hpj; rw [ite_eq_left rfl, max_eq_right hle]
+          · rw [ite_eq_right hpj]
       rw [heq]
     · -- Swap: bijection via Equiv.swap
-      push_neg at hle
+      push Not at hle
       have heq : c.apply v = v ∘ ⇑(Equiv.swap c.i c.j) := by
         ext p; unfold Comparator.apply; simp only [Function.comp]
         by_cases hpi : p = c.i
-        · subst hpi; rw [if_pos rfl, min_eq_right hle.le, Equiv.swap_apply_left]
-        · rw [if_neg hpi]; by_cases hpj : p = c.j
-          · subst hpj; rw [if_pos rfl, max_eq_left hle.le, Equiv.swap_apply_right]
-          · rw [if_neg hpj, Equiv.swap_apply_of_ne_of_ne hpi hpj]
+        · subst hpi; rw [ite_eq_left rfl, min_eq_right hle.le, Equiv.swap_apply_left]
+        · rw [ite_eq_right hpi]; by_cases hpj : p = c.j
+          · subst hpj; rw [ite_eq_left rfl, max_eq_left hle.le, Equiv.swap_apply_right]
+          · rw [ite_eq_right hpj, Equiv.swap_apply_of_ne_of_ne hpi hpj]
       rw [heq]
       apply Finset.card_nbij' (fun p ↦ Equiv.swap c.i c.j p) (fun p ↦ Equiv.swap c.i c.j p)
       · intro p hp
@@ -223,13 +223,13 @@ lemma comparator_preserves_count {n : ℕ}
       unfold Comparator.apply at hval
       have hne_i : pos ≠ c.i := by intro heq; subst heq; omega
       have hne_j : pos ≠ c.j := by intro heq; subst heq; omega
-      rw [if_neg hne_i, if_neg hne_j] at hval; exact hval
+      rw [ite_eq_right hne_i, ite_eq_right hne_j] at hval; exact hval
     · refine ⟨hpos, ?_⟩
       show (Comparator.apply c v pos).val < k
       unfold Comparator.apply
       have hne_i : pos ≠ c.i := by intro heq; subst heq; omega
       have hne_j : pos ≠ c.j := by intro heq; subst heq; omega
-      rw [if_neg hne_i, if_neg hne_j]; exact hval
+      rw [ite_eq_right hne_i, ite_eq_right hne_j]; exact hval
 
 /-- Folding a list of non-crossing comparators preserves the count. -/
 lemma foldl_preserves_count {n : ℕ}
@@ -261,7 +261,7 @@ lemma halverAtLevel_comparators_same_chunk {n : ℕ}
   set C := n / 2 ^ t
   set H := C / 2
   by_cases hguard : k * C + 2 * H ≤ n
-  · rw [dif_pos hguard] at hc_chunk
+  · rw [dite_eq_left hguard] at hc_chunk
     simp only [ComparatorNetwork.shiftEmbed, List.mem_map] at hc_chunk
     obtain ⟨c₀, _, rfl⟩ := hc_chunk
     have hi₀ := c₀.i.isLt
@@ -272,7 +272,7 @@ lemma halverAtLevel_comparators_same_chunk {n : ℕ}
     · right
       have hkC : C ≤ k * C := le_mul_of_one_le_left (Nat.zero_le _) (Nat.pos_of_ne_zero hk0)
       constructor <;> dsimp <;> omega
-  · rw [dif_neg hguard] at hc_chunk; simp at hc_chunk
+  · rw [dite_eq_right hguard] at hc_chunk; simp at hc_chunk
 
 /-- Count of values `< k` at positions `< C` is preserved by `halverAtLevel`.
 
@@ -322,12 +322,12 @@ lemma strictMono_threshold {C n : ℕ} {g : Fin C → Fin n}
     have := Finset.card_le_card hsub
     rw [Fin.card_Iic] at this; omega
   · intro hr
-    by_contra hk; push_neg at hk
+    by_contra hk; push Not at hk
     have hsub : Finset.univ.filter (fun s : Fin C ↦ (g s).val < k) ⊆ Finset.Iio r := by
       intro s hs
       simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hs
       simp only [Finset.mem_Iio]
-      by_contra hge; push_neg at hge
+      by_contra hge; push Not at hge
       have : (g r).val ≤ (g s).val := by
         rcases eq_or_lt_of_le hge with heq | hlt
         · rw [heq]
@@ -353,9 +353,9 @@ lemma strictMono_reverse_threshold {C n : ℕ} {g : Fin C → Fin n}
   rw [show (Finset.univ.filter (fun r : Fin C ↦ (g r).val < threshold)).card = C - a
     from hlt_count] at hthresh
   constructor
-  · intro h; by_contra hlt; push_neg at hlt
+  · intro h; by_contra hlt; push Not at hlt
     have := (hthresh r).mpr hlt; omega
-  · intro h; by_contra hlt; push_neg at hlt
+  · intro h; by_contra hlt; push Not at hlt
     have := (hthresh r).mp hlt; omega
 
 /-- Halver bound for injective (not just permutation) inputs: decompose
@@ -476,7 +476,7 @@ lemma injective_count_ge_le {m n : ℕ}
       _ = m := Finset.card_fin m
       _ ≤ n := hm
       _ ≤ k := hk
-  · push_neg at hk
+  · push Not at hk
     have hinj : Function.Injective (fun i : Fin m ↦ (u i).val) :=
       Fin.val_injective.comp hu
     calc (Finset.univ.filter (fun i : Fin m ↦ n - k ≤ (u i).val)).card
@@ -590,13 +590,13 @@ lemma rest_chunks_endpoints_ge {n : ℕ}
   have hkC_ge : C ≤ k * C := le_mul_of_one_le_left (Nat.zero_le _) hk_ge
   have h2H_le_C : 2 * H ≤ C := Nat.mul_div_le C 2
   by_cases hguard : k * C + 2 * H ≤ n
-  · rw [dif_pos hguard] at hc_chunk
+  · rw [dite_eq_left hguard] at hc_chunk
     simp only [applyHalverToSubinterval, ComparatorNetwork.shiftEmbed, List.mem_map] at hc_chunk
     obtain ⟨c₀, _, rfl⟩ := hc_chunk
     have hi₀ := c₀.i.isLt
     have hj₀ := c₀.j.isLt
     constructor <;> dsimp <;> omega
-  · rw [dif_neg hguard] at hc_chunk; simp at hc_chunk
+  · rw [dite_eq_right hguard] at hc_chunk; simp at hc_chunk
 
 /-- Local view: for `pos < 2*H`, `halverAtLevel` execution equals the chunk-0
     halver's local execution on the restricted input. -/
@@ -637,13 +637,13 @@ lemma halverAtLevel_local_eq {n : ℕ}
   -- Chunk 0: range' 0 1 = [0], flatMap gives f(0) with offset = 0
   simp only [List.range', List.flatMap_cons, List.flatMap_nil, List.append_nil,
     Nat.zero_mul, Nat.zero_add]
-  rw [dif_pos h2H_le]
+  rw [dite_eq_left h2H_le]
   simp only [applyHalverToSubinterval]
   -- Use shiftEmbed_exec_inside
   have h_shift := ComparatorNetwork.shiftEmbed_exec_inside (halvers H) n 0
     (by omega : 0 + 2 * H ≤ n) w ⟨pos.val, hpos⟩
   simp only [Nat.zero_add] at h_shift
-  convert h_shift using 2
+  exact h_shift
 
 
 /-! **Induction step: near outsider bound** -/
@@ -699,14 +699,14 @@ lemma halverAtLevel_near_outsider_le {n : ℕ}
         (fun i : Fin (2 * H) ↦ ⟨i.val, by have := i.isLt; omega⟩)
       · intro pos hpos
         simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, true_and] at hpos ⊢
-        rw [dif_pos (show pos.val < 2 * H by omega)]
+        rw [dite_eq_left (show pos.val < 2 * H by omega)]
         exact hpos.2
       · intro i hi
         simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, true_and] at hi ⊢
         exact ⟨by show i.val < C; have := i.isLt; omega, hi⟩
       · intro pos hpos
         simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, true_and] at hpos
-        ext; simp only [dif_pos (show pos.val < 2 * H by omega)]
+        ext; simp only [dite_eq_left (show pos.val < 2 * H by omega)]
       · intro i _
         ext; dsimp only; split_ifs with h
         · rfl
@@ -727,7 +727,7 @@ lemma halverAtLevel_near_outsider_le {n : ℕ}
       · intro pos hpos
         simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, true_and] at hpos ⊢
         have hlt : pos.val < 2 * H := by omega
-        rw [dif_pos hlt]
+        rw [dite_eq_left hlt]
         refine ⟨hpos.1, ?_⟩
         have hlocal := halverAtLevel_local_eq (halvers := halvers) t w₁ pos hlt
         show ((halvers H).exec u ⟨pos.val, hlt⟩).val < k
@@ -741,7 +741,7 @@ lemma halverAtLevel_near_outsider_le {n : ℕ}
         convert hi.2 using 2
       · intro pos hpos
         simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, true_and] at hpos
-        ext; simp only [dif_pos (show pos.val < 2 * H by omega)]
+        ext; simp only [dite_eq_left (show pos.val < 2 * H by omega)]
       · intro i _
         ext; dsimp only; split_ifs with h
         · rfl

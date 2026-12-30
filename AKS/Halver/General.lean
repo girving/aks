@@ -127,10 +127,10 @@ lemma epsCondA_pos (ε β : ℚ) (hε : 0 < ε) (hβ : 0 ≤ β) (hβε : β ≤
   · by_cases h : ε ≤ 1
     · have : (1 - ε) * (ε - β) ≥ 0 := mul_nonneg (by linarith) (by linarith)
       nlinarith [mul_pos hε hε]
-    · push_neg at h; have : β * (ε - 1) ≥ 0 := mul_nonneg hβ (by linarith); linarith
+    · push Not at h; have : β * (ε - 1) ≥ 0 := mul_nonneg hβ (by linarith); linarith
   · by_cases h : ε ≤ 1
     · have : β * (1 - ε) ≥ 0 := mul_nonneg hβ (by linarith); linarith
-    · push_neg at h; nlinarith
+    · push Not at h; nlinarith
 
 /-- Bridge lemma: if `Q₀ * A > 3ε` then the full `hε_cond` holds for all `q ≥ Q₀`.
     This avoids proving `hε_cond` directly for each `q`; we just need `N/m ≥ Q₀`. -/
@@ -140,7 +140,7 @@ theorem sufficient_epsCond (ε A : ℝ) (hε : 0 < ε) (Q₀ : ℕ) (hQ₀ : 1 �
     (↑q + 1) ^ 2 * A > (2 * ↑q + 1) * ε := by
   have hQ₀_pos : (0 : ℝ) < Q₀ := by exact_mod_cast Nat.lt_of_lt_of_le Nat.one_pos hQ₀
   have hA : 0 < A := by
-    by_contra h; push_neg at h
+    by_contra h; push Not at h
     have : (Q₀ : ℝ) * A ≤ 0 := mul_nonpos_of_nonneg_of_nonpos hQ₀_pos.le h; linarith
   have hQ₀_le : (Q₀ : ℝ) ≤ q := by exact_mod_cast hq
   have hq_ge1 : (1 : ℝ) ≤ (q : ℝ) := le_trans (by exact_mod_cast hQ₀) hQ₀_le
@@ -370,17 +370,17 @@ def halvers (ε : ℚ) (hε : 0 < ε) : HalverFamily ε where
     else (⟨[]⟩ : ComparatorNetwork 0).cast (by omega)
   isHalver m := by
     by_cases hm : 0 < m
-    · rw [dif_pos hm]
+    · rw [dite_eq_left hm]
       exact mggHalverNet_isEpsilonHalver _ _ m hm (mggQ0_pos ε hε)
         hε (mggQ0_spec ε hε)
-    · rw [dif_neg hm]
+    · rw [dite_eq_right hm]
       exact (ComparatorNetwork.cast_isEpsilonHalver _ _ _).mpr
         (emptyNet_isEpsilonHalver ↑ε)
   depth_le m := by
     by_cases hm : 0 < m
-    · rw [dif_pos hm]
+    · rw [dite_eq_left hm]
       exact mggHalverNet_depth_le _ _ m hm
-    · rw [dif_neg hm]; simp [ComparatorNetwork.cast_depth, emptyNet_depth]
+    · rw [dite_eq_right hm]; simp [ComparatorNetwork.cast_depth, emptyNet_depth]
 
 /-! **Helper lemmas for `halverDepth_antitone`** -/
 
@@ -443,7 +443,7 @@ private theorem epsCondA_ge_eps_mul_sq {ε β : ℚ} (hε : 0 < ε) (hβ : 0 ≤
     calc β ^ 2 * (1 - ε + ε ^ 2) ≤ ε ^ 2 * 1 :=
           mul_le_mul hβ2 (by nlinarith) (by nlinarith [sq_nonneg (1 - ε)]) (by positivity)
       _ = ε ^ 2 := mul_one _
-  · push_neg at hε1
+  · push Not at hε1
     have h1 : β ^ 2 * (1 - ε) ≤ 0 := by nlinarith [sq_nonneg β]
     have h2 : β ^ 2 * ε ^ 2 ≤ ε ^ 2 := by
       nlinarith [sq_nonneg (1 - β), sq_nonneg ε, sq_nonneg (ε * (1 - β))]

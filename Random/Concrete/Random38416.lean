@@ -12,6 +12,7 @@ module
 -/
 
 public import Random.Bridge.Bridge
+public meta import Random.Cert
 public import Random.Bridge.Read
 public import Random.Concrete.Rot38416a
 public import Random.Concrete.Rot38416b

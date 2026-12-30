@@ -304,100 +304,117 @@ theorem cross_layer_left_le_right (k : Nat) (v : Fin (2^(k+1)) → Bool)
 
 /-! **Bitonic Sort** -/
 
+/-- `mergeStep k S` sorts if `S` sorts each half of the input. -/
+theorem mergeStep_monotone (k : Nat) (S : ComparatorNetwork (2^k)) (v : Fin (2^(k+1)) → Bool)
+    (hl : Monotone (S.exec fun i ↦ v ⟨i.val, by have := i.isLt; rw [Nat.pow_succ]; omega⟩))
+    (hr : Monotone (S.exec fun i ↦ v ⟨i.val + 2^k, by have := i.isLt; rw [Nat.pow_succ]; omega⟩)) :
+    Monotone ((mergeStep k S).exec v) := by
+  have h0 : 0 + 2^k ≤ 2^(k+1) := by rw [Nat.pow_succ]; omega
+  have h1 : 2^k + 2^k ≤ 2^(k+1) := by rw [Nat.pow_succ]; omega
+  -- Decompose the execution
+  have hdecomp := mergeStep_exec_eq k S v
+  -- After sorting both halves
+  set v1 := (S.shiftEmbed (2^(k+1)) 0 h0).exec v
+  set v2 := (S.shiftEmbed (2^(k+1)) (2^k) h1).exec v1
+  -- Left half of v2 is monotone (sorted by `S`)
+  have hv2_left : Monotone (fun i : Fin (2^k) ↦ v2 ⟨i.val, by have := i.isLt; rw [Nat.pow_succ]; omega⟩) := by
+    have hv2_i : ∀ i : Fin (2^k), v2 ⟨i.val, by have := i.isLt; rw [Nat.pow_succ]; omega⟩ =
+        v1 ⟨i.val, by have := i.isLt; rw [Nat.pow_succ]; omega⟩ :=
+      fun i ↦ ComparatorNetwork.shiftEmbed_exec_outside _ _ _ _ _ _ (Or.inl (by show i.val < 2^k; exact i.isLt))
+    have hv1_i : ∀ i : Fin (2^k), v1 ⟨i.val, by have := i.isLt; rw [Nat.pow_succ]; omega⟩ =
+        S.exec (fun j ↦ v ⟨j.val, by have := j.isLt; rw [Nat.pow_succ]; omega⟩) i :=
+      fun i ↦ shiftEmbed_zero_exec _ _ _ _ i
+    intro a b hab
+    show v2 ⟨a.val, _⟩ ≤ v2 ⟨b.val, _⟩
+    rw [hv2_i a, hv2_i b, hv1_i a, hv1_i b]
+    exact hl hab
+  have hv2_right : Monotone (fun i : Fin (2^k) ↦ v2 ⟨i.val + 2^k, by have := i.isLt; rw [Nat.pow_succ]; omega⟩) := by
+    have hv2_i : ∀ i : Fin (2^k), v2 ⟨i.val + 2^k, by have := i.isLt; rw [Nat.pow_succ]; omega⟩ =
+        S.exec (fun j ↦ v1 ⟨j.val + 2^k, by have := j.isLt; rw [Nat.pow_succ]; omega⟩) i :=
+      fun i ↦ shiftEmbed_offset_exec _ _ _ _ _ i
+    have hv1_j : ∀ j : Fin (2^k), v1 ⟨j.val + 2^k, by have := j.isLt; rw [Nat.pow_succ]; omega⟩ =
+        v ⟨j.val + 2^k, by have := j.isLt; rw [Nat.pow_succ]; omega⟩ :=
+      fun j ↦ ComparatorNetwork.shiftEmbed_exec_outside _ _ _ _ _ _ (Or.inr (by show 0 + 2^k ≤ j.val + 2^k; omega))
+    intro a b hab
+    show v2 ⟨a.val + 2^k, _⟩ ≤ v2 ⟨b.val + 2^k, _⟩
+    rw [hv2_i a, hv2_i b]
+    have heq : (fun j : Fin (2^k) ↦ v1 ⟨j.val + 2^k, by have := j.isLt; rw [Nat.pow_succ]; omega⟩) =
+        (fun j ↦ v ⟨j.val + 2^k, by have := j.isLt; rw [Nat.pow_succ]; omega⟩) :=
+      funext hv1_j
+    rw [heq]
+    exact hr hab
+  -- After cross layer
+  set v3 := (bitonicCrossLayer k).exec v2
+  have hv3_left_bito := cross_layer_left_bitonic k v2 hv2_left hv2_right
+  have hv3_right_bito := cross_layer_right_bitonic k v2 hv2_left hv2_right
+  have hv3_lr := cross_layer_left_le_right k v2 hv2_left hv2_right
+  -- Local views after cross
+  set wL : Fin (2^k) → Bool := fun i ↦ v3 ⟨i.val, by have := i.isLt; rw [Nat.pow_succ]; omega⟩
+  set wR : Fin (2^k) → Bool := fun i ↦ v3 ⟨i.val + 2^k, by have := i.isLt; rw [Nat.pow_succ]; omega⟩
+  have hml : Monotone ((bitonicMerge k).exec wL) := bitonicMerge_sorts_bitonic_bool k wL hv3_left_bito
+  have hmr : Monotone ((bitonicMerge k).exec wR) := bitonicMerge_sorts_bitonic_bool k wR hv3_right_bito
+  -- Characterize the full output at each position
+  have hout_left : ∀ i : Fin (2^k),
+      (mergeStep k S).exec v ⟨i.val, by have := i.isLt; rw [Nat.pow_succ]; omega⟩ =
+      (bitonicMerge k).exec wL i := by
+    intro i; rw [hdecomp]; exact merge_result_left k v3 h0 h1 wL rfl i
+  have hout_right : ∀ i : Fin (2^k),
+      (mergeStep k S).exec v ⟨i.val + 2^k, by have := i.isLt; rw [Nat.pow_succ]; omega⟩ =
+      (bitonicMerge k).exec wR i := by
+    intro i; rw [hdecomp]; exact merge_result_right k v3 h0 h1 wR rfl i
+  -- Prove monotonicity
+  intro a b hab
+  by_cases ha : a.val < 2^k
+  · by_cases hb : b.val < 2^k
+    · have ha' : (a : Fin (2^(k+1))) = ⟨a.val, a.isLt⟩ := rfl
+      have hb' : (b : Fin (2^(k+1))) = ⟨b.val, b.isLt⟩ := rfl
+      rw [ha', hb', hout_left ⟨a.val, ha⟩, hout_left ⟨b.val, hb⟩]
+      exact hml (Fin.mk_le_mk.mpr hab)
+    · have ha' : (a : Fin (2^(k+1))) = ⟨a.val, a.isLt⟩ := rfl
+      have hb_eq : (b : Fin (2^(k+1))) = ⟨(b.val - 2^k) + 2^k, by omega⟩ :=
+        Fin.ext (by show b.val = (b.val - 2^k) + 2^k; omega)
+      rw [ha', hout_left ⟨a.val, ha⟩, hb_eq, hout_right ⟨b.val - 2^k, by omega⟩]
+      rcases hv3_lr with hlr | hlr
+      · have : wL = fun _ ↦ false := funext hlr
+        rw [this, exec_allFalse_eq]; exact Bool.false_le _
+      · have : wR = fun _ ↦ true := funext hlr
+        rw [this, exec_allTrue_eq]; exact Bool.le_true _
+  · have ha_eq : (mergeStep k S).exec v a =
+        (bitonicMerge k).exec wR ⟨a.val - 2^k, by omega⟩ := by
+      conv_lhs => rw [show (a : Fin (2^(k+1))) = ⟨(a.val - 2^k) + 2^k, by omega⟩ from
+        Fin.ext (by show a.val = (a.val - 2^k) + 2^k; omega)]
+      exact hout_right ⟨a.val - 2^k, by omega⟩
+    have hb_eq : (mergeStep k S).exec v b =
+        (bitonicMerge k).exec wR ⟨b.val - 2^k, by omega⟩ := by
+      conv_lhs => rw [show (b : Fin (2^(k+1))) = ⟨(b.val - 2^k) + 2^k, by omega⟩ from
+        Fin.ext (by show b.val = (b.val - 2^k) + 2^k; omega)]
+      exact hout_right ⟨b.val - 2^k, by omega⟩
+    rw [ha_eq, hb_eq]
+    exact hmr (Fin.mk_le_mk.mpr (by omega))
+
 /-- Bitonic sort produces monotone output on Bool inputs. -/
 theorem bitonicSort_sorts_bool :
-    ∀ (k : Nat) (v : Fin (2^k) → Bool), Monotone ((bitonicSort k).exec v) := by
-  intro k
-  induction k with
-  | zero =>
-    intro v a b _
-    have ha : a = ⟨0, by omega⟩ := Fin.ext (by omega)
-    have hb : b = ⟨0, by omega⟩ := Fin.ext (by omega)
-    rw [ha, hb]
-  | succ k ih =>
-    intro v
-    have h0 : 0 + 2^k ≤ 2^(k+1) := by rw [Nat.pow_succ]; omega
-    have h1 : 2^k + 2^k ≤ 2^(k+1) := by rw [Nat.pow_succ]; omega
-    -- Decompose the execution
-    have hdecomp := bitonicSort_exec_eq k v
-    -- After sorting both halves
-    set v1 := ((bitonicSort k).shiftEmbed (2^(k+1)) 0 h0).exec v
-    set v2 := ((bitonicSort k).shiftEmbed (2^(k+1)) (2^k) h1).exec v1
-    -- Left half of v2 is monotone (sorted by bitonicSort k)
-    have hv2_left : Monotone (fun i : Fin (2^k) ↦ v2 ⟨i.val, by have := i.isLt; rw [Nat.pow_succ]; omega⟩) := by
-      have hv2_i : ∀ i : Fin (2^k), v2 ⟨i.val, by have := i.isLt; rw [Nat.pow_succ]; omega⟩ =
-          v1 ⟨i.val, by have := i.isLt; rw [Nat.pow_succ]; omega⟩ :=
-        fun i ↦ ComparatorNetwork.shiftEmbed_exec_outside _ _ _ _ _ _ (Or.inl (by show i.val < 2^k; exact i.isLt))
-      have hv1_i : ∀ i : Fin (2^k), v1 ⟨i.val, by have := i.isLt; rw [Nat.pow_succ]; omega⟩ =
-          (bitonicSort k).exec (fun j ↦ v ⟨j.val, by have := j.isLt; rw [Nat.pow_succ]; omega⟩) i :=
-        fun i ↦ shiftEmbed_zero_exec _ _ _ _ i
-      intro a b hab
-      show v2 ⟨a.val, _⟩ ≤ v2 ⟨b.val, _⟩
-      rw [hv2_i a, hv2_i b, hv1_i a, hv1_i b]
-      exact ih _ hab
-    have hv2_right : Monotone (fun i : Fin (2^k) ↦ v2 ⟨i.val + 2^k, by have := i.isLt; rw [Nat.pow_succ]; omega⟩) := by
-      have hv2_i : ∀ i : Fin (2^k), v2 ⟨i.val + 2^k, by have := i.isLt; rw [Nat.pow_succ]; omega⟩ =
-          (bitonicSort k).exec (fun j ↦ v1 ⟨j.val + 2^k, by have := j.isLt; rw [Nat.pow_succ]; omega⟩) i :=
-        fun i ↦ shiftEmbed_offset_exec _ _ _ _ _ i
-      have hv1_j : ∀ j : Fin (2^k), v1 ⟨j.val + 2^k, by have := j.isLt; rw [Nat.pow_succ]; omega⟩ =
-          v ⟨j.val + 2^k, by have := j.isLt; rw [Nat.pow_succ]; omega⟩ :=
-        fun j ↦ ComparatorNetwork.shiftEmbed_exec_outside _ _ _ _ _ _ (Or.inr (by show 0 + 2^k ≤ j.val + 2^k; omega))
-      intro a b hab
-      show v2 ⟨a.val + 2^k, _⟩ ≤ v2 ⟨b.val + 2^k, _⟩
-      rw [hv2_i a, hv2_i b]
-      have heq : (fun j : Fin (2^k) ↦ v1 ⟨j.val + 2^k, by have := j.isLt; rw [Nat.pow_succ]; omega⟩) =
-          (fun j ↦ v ⟨j.val + 2^k, by have := j.isLt; rw [Nat.pow_succ]; omega⟩) :=
-        funext hv1_j
-      rw [heq]
-      exact ih _ hab
-    -- After cross layer
-    set v3 := (bitonicCrossLayer k).exec v2
-    have hv3_left_bito := cross_layer_left_bitonic k v2 hv2_left hv2_right
-    have hv3_right_bito := cross_layer_right_bitonic k v2 hv2_left hv2_right
-    have hv3_lr := cross_layer_left_le_right k v2 hv2_left hv2_right
-    -- Local views after cross
-    set wL : Fin (2^k) → Bool := fun i ↦ v3 ⟨i.val, by have := i.isLt; rw [Nat.pow_succ]; omega⟩
-    set wR : Fin (2^k) → Bool := fun i ↦ v3 ⟨i.val + 2^k, by have := i.isLt; rw [Nat.pow_succ]; omega⟩
-    have hml : Monotone ((bitonicMerge k).exec wL) := bitonicMerge_sorts_bitonic_bool k wL hv3_left_bito
-    have hmr : Monotone ((bitonicMerge k).exec wR) := bitonicMerge_sorts_bitonic_bool k wR hv3_right_bito
-    -- Characterize the full output at each position
-    have hout_left : ∀ i : Fin (2^k),
-        (bitonicSort (k + 1)).exec v ⟨i.val, by have := i.isLt; rw [Nat.pow_succ]; omega⟩ =
-        (bitonicMerge k).exec wL i := by
-      intro i; rw [hdecomp]; exact merge_result_left k v3 h0 h1 wL rfl i
-    have hout_right : ∀ i : Fin (2^k),
-        (bitonicSort (k + 1)).exec v ⟨i.val + 2^k, by have := i.isLt; rw [Nat.pow_succ]; omega⟩ =
-        (bitonicMerge k).exec wR i := by
-      intro i; rw [hdecomp]; exact merge_result_right k v3 h0 h1 wR rfl i
-    -- Prove monotonicity
-    intro a b hab
-    by_cases ha : a.val < 2^k
-    · by_cases hb : b.val < 2^k
-      · have ha' : (a : Fin (2^(k+1))) = ⟨a.val, a.isLt⟩ := rfl
-        have hb' : (b : Fin (2^(k+1))) = ⟨b.val, b.isLt⟩ := rfl
-        rw [ha', hb', hout_left ⟨a.val, ha⟩, hout_left ⟨b.val, hb⟩]
-        exact hml (Fin.mk_le_mk.mpr hab)
-      · have ha' : (a : Fin (2^(k+1))) = ⟨a.val, a.isLt⟩ := rfl
-        have hb_eq : (b : Fin (2^(k+1))) = ⟨(b.val - 2^k) + 2^k, by omega⟩ :=
-          Fin.ext (by show b.val = (b.val - 2^k) + 2^k; omega)
-        rw [ha', hout_left ⟨a.val, ha⟩, hb_eq, hout_right ⟨b.val - 2^k, by omega⟩]
-        rcases hv3_lr with hlr | hlr
-        · have : wL = fun _ ↦ false := funext hlr
-          rw [this, exec_allFalse_eq]; exact Bool.false_le _
-        · have : wR = fun _ ↦ true := funext hlr
-          rw [this, exec_allTrue_eq]; exact Bool.le_true _
-    · have ha_eq : (bitonicSort (k+1)).exec v a =
-          (bitonicMerge k).exec wR ⟨a.val - 2^k, by omega⟩ := by
-        conv_lhs => rw [show (a : Fin (2^(k+1))) = ⟨(a.val - 2^k) + 2^k, by omega⟩ from
-          Fin.ext (by show a.val = (a.val - 2^k) + 2^k; omega)]
-        exact hout_right ⟨a.val - 2^k, by omega⟩
-      have hb_eq : (bitonicSort (k+1)).exec v b =
-          (bitonicMerge k).exec wR ⟨b.val - 2^k, by omega⟩ := by
-        conv_lhs => rw [show (b : Fin (2^(k+1))) = ⟨(b.val - 2^k) + 2^k, by omega⟩ from
-          Fin.ext (by show b.val = (b.val - 2^k) + 2^k; omega)]
-        exact hout_right ⟨b.val - 2^k, by omega⟩
-      rw [ha_eq, hb_eq]
-      exact hmr (Fin.mk_le_mk.mpr (by omega))
+    ∀ (k : Nat) (v : Fin (2^k) → Bool), Monotone ((bitonicSort k).exec v)
+  | 0, v => fun a b _ ↦ by rw [show a = b from Fin.ext (by omega)]
+  | k + 1, v =>
+    mergeStep_monotone k _ v (bitonicSort_sorts_bool k _) (bitonicSort_sorts_bool k _)
+
+/-- `bitonicRuns a l` sorts if each run of length `2^a` is ascending. -/
+theorem bitonicRuns_monotone (a : Nat) : ∀ (l : Nat) (v : Fin (2^(a+l)) → Bool),
+    (∀ x y, x ≤ y → x.val / 2^a = y.val / 2^a → v x ≤ v y) →
+      Monotone ((bitonicRuns a l).exec v)
+  | 0, v, h => fun x y xy ↦ h x y xy 
+      ((Nat.div_eq_of_lt (show x.val < 2^a from x.isLt)).trans
+        (Nat.div_eq_of_lt (show y.val < 2^a from y.isLt)).symm)
+  | l + 1, v, h => by
+    refine mergeStep_monotone (a + l) _ v (bitonicRuns_monotone a l _ fun x y xy e ↦ ?_)
+      (bitonicRuns_monotone a l _ fun x y xy e ↦ ?_)
+    · exact h _ _ xy e
+    · refine h _ _ (Fin.mk_le_mk.mpr (Nat.add_le_add_right xy _)) ?_
+      change (x.val + 2^(a+l)) / 2^a = (y.val + 2^(a+l)) / 2^a
+      have shift : ∀ z : ℕ, (z + 2^(a+l)) / 2^a = z / 2^a + 2^l := fun z ↦ by
+        rw [pow_add, Nat.add_mul_div_left _ _ (by positivity)]
+      rw [shift, shift, e]
 
 /-- Bitonic sort is a sorting network. -/
 theorem bitonicSort_sorts (k : Nat) : (bitonicSort k).Sorts :=

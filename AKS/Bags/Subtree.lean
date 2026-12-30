@@ -92,7 +92,7 @@ theorem subregs_card_split' {k : ℕ} (pl : Placement k) (b : Bag k)
     (h : b.l < k) :
     (subregs pl b).card = (pl.regs b).card + (subregs pl (b.left h)).card +
       (subregs pl (b.right h)).card := by
-  conv_lhs => rw [subregs, dif_pos h]
+  conv_lhs => rw [subregs, dite_eq_left h]
   rw [Finset.card_union_of_disjoint, Finset.card_union_of_disjoint]
   · exact regs_disjoint_subregs' pl b (b.left h) (by show b.l < b.l + 1; omega)
   · rw [Finset.disjoint_union_left]
@@ -107,7 +107,7 @@ theorem subregs_filter_card_split' {k : ℕ} (pl : Placement k) (b : Bag k)
     ((subregs pl b).filter P).card =
     ((pl.regs b).filter P).card + ((subregs pl (b.left h)).filter P).card +
       ((subregs pl (b.right h)).filter P).card := by
-  conv_lhs => rw [subregs, dif_pos h]
+  conv_lhs => rw [subregs, dite_eq_left h]
   rw [Finset.filter_union, Finset.filter_union,
       Finset.card_union_of_disjoint, Finset.card_union_of_disjoint]
   · exact Finset.disjoint_filter_filter
@@ -138,8 +138,8 @@ theorem subregs_card_uniform' (p : Params) (k t : ℕ) (b₁ b₂ : Bag k)
     · exact subregs_card_uniform' p k t (b₁.right hk) (b₂.right hk₂)
         (by simp [Bag.right, hl])
   · have hk₂ : ¬(b₂.l < k) := by omega
-    conv_lhs => rw [subregs, dif_neg hk]
-    conv_rhs => rw [subregs, dif_neg hk₂]
+    conv_lhs => rw [subregs, dite_eq_right hk]
+    conv_rhs => rw [subregs, dite_eq_right hk₂]
     rw [bagCard_eq_card p k t b₁, bagCard_eq_card p k t b₂, hl]
 termination_by k - b₁.l
 decreasing_by all_goals simp_all [Bag.left, Bag.right]; omega
@@ -180,7 +180,7 @@ theorem subregs_card_mul_pow (p : Params) (k t : ℕ) (b : Bag k) :
   · -- Base case: b.l ≥ k, so b.l = k
     have hlk : b.l = k := by have := b.hl; omega
     have hk' : ¬(b.l < k) := hk
-    conv_lhs => rw [subregs, dif_neg hk']
+    conv_lhs => rw [subregs, dite_eq_right hk']
     rw [bagCard_eq_card p k t b, hlk]
     rw [show Finset.Ico k (k + 1) = {k} from Nat.Ico_succ_singleton k,
         Finset.sum_singleton]
@@ -219,7 +219,7 @@ theorem spillover_bound (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
   -- Trivial case: if ℕ subtraction underflows to 0
   by_cases hle : S ≤ b.size
   case neg =>
-    push_neg at hle
+    push Not at hle
     simp only [show b.size - S = 0 from by omega, Nat.cast_zero]
     exact add_nonneg (Nat.cast_nonneg _)
       (mul_nonneg (div_nonneg (by norm_num) h4A3_pos.le) hcap_pos.le)
@@ -967,7 +967,7 @@ theorem subtree_non_native_bound (p : Params) (k : ℕ) (hk : 10 ≤ k)
       have hcl_leaf : ¬cl.l < k := hck2
       have hcr_leaf : ¬cr.l < k := by rw [hcr_l, ← hcl_l]; exact hck2
       -- subregs(child) = regs(child) since child.l ≥ k
-      rw [subregs_filter_card_split' pl cur hck, subregs, dif_neg hcl_leaf, subregs, dif_neg hcr_leaf]
+      rw [subregs_filter_card_split' pl cur hck, subregs, dite_eq_right hcl_leaf, subregs, dite_eq_right hcr_leaf]
       push_cast
       calc (↑((pl.regs cur).filter (fun r ↦ ¬b.Native r perm)).card : ℚ) +
             ↑((pl.regs cl).filter (fun r ↦ ¬b.Native r perm)).card +
@@ -984,7 +984,7 @@ theorem subtree_non_native_bound (p : Params) (k : ℕ) (hk : 10 ≤ k)
             exact mul_le_of_le_one_right hnn (by nlinarith [sq_nonneg eA])
   · -- Case 1: cur.l ≥ k → subregs = regs, empty by parity
     have hcur_leaf : ¬cur.l < k := hck
-    rw [subregs, dif_neg hcur_leaf]
+    rw [subregs, dite_eq_right hcur_leaf]
     have hregs_empty : (pl.regs cur).card = 0 := parity_empty cur.l hpar cur rfl
     have hfilt0 : ((pl.regs cur).filter (fun r ↦ ¬b.Native r perm)).card = 0 := by
       rw [← Nat.le_zero, ← hregs_empty]; exact Finset.card_filter_le _ _

@@ -27,20 +27,20 @@ theorem bool_max_or (a b : Bool) : max a b = (a || b) := by cases a <;> cases b 
 theorem apply_at_i {n : Nat} {α : Type*} [LinearOrder α]
     (c : Comparator n) (v : Fin n → α) :
     c.apply v c.i = min (v c.i) (v c.j) := by
-  unfold Comparator.apply; rw [if_pos rfl]
+  unfold Comparator.apply; rw [ite_eq_left rfl]
 
 /-- A comparator at position `c.j` produces `max`. -/
 theorem apply_at_j {n : Nat} {α : Type*} [LinearOrder α]
     (c : Comparator n) (v : Fin n → α) :
     c.apply v c.j = max (v c.i) (v c.j) := by
-  unfold Comparator.apply; rw [if_neg (Fin.ne_of_gt c.h), if_pos rfl]
+  unfold Comparator.apply; rw [ite_eq_right (Fin.ne_of_gt c.h), ite_eq_left rfl]
 
 /-- A comparator preserves values at positions other than `c.i` and `c.j`. -/
 theorem apply_other {n : Nat} {α : Type*} [LinearOrder α]
     (c : Comparator n) (v : Fin n → α) (k : Fin n)
     (hki : k ≠ c.i) (hkj : k ≠ c.j) :
     c.apply v k = v k := by
-  unfold Comparator.apply; rw [if_neg hki, if_neg hkj]
+  unfold Comparator.apply; rw [ite_eq_right hki, ite_eq_right hkj]
 
 /-! **Parallel Layer Execution** -/
 
@@ -58,13 +58,13 @@ theorem parallel_layer_exec_at_i {n : Nat} (cs : List (Comparator n))
       have h_untouched : ∀ c' ∈ cs, c.i ≠ c'.i ∧ c.i ≠ c'.j := by
         intro c' hc'
         have hno := (List.pairwise_cons.mp hpar).1 c' hc'
-        unfold Comparator.overlaps at hno; push_neg at hno
+        unfold Comparator.overlaps at hno; push Not at hno
         exact ⟨hno.1, hno.2.1⟩
       rw [foldl_comparators_outside cs (c.apply v) c.i h_untouched]
       rw [apply_at_i, bool_min_and]
     | inr hmem =>
       have hno := (List.pairwise_cons.mp hpar).1 c hmem
-      unfold Comparator.overlaps at hno; push_neg at hno
+      unfold Comparator.overlaps at hno; push Not at hno
       have h_vi : c₀.apply v c.i = v c.i :=
         apply_other c₀ v c.i hno.1.symm hno.2.2.1.symm
       have h_vj : c₀.apply v c.j = v c.j :=
@@ -85,13 +85,13 @@ theorem parallel_layer_exec_at_j {n : Nat} (cs : List (Comparator n))
       have h_untouched : ∀ c' ∈ cs, c.j ≠ c'.i ∧ c.j ≠ c'.j := by
         intro c' hc'
         have hno := (List.pairwise_cons.mp hpar).1 c' hc'
-        unfold Comparator.overlaps at hno; push_neg at hno
+        unfold Comparator.overlaps at hno; push Not at hno
         exact ⟨hno.2.2.1, hno.2.2.2⟩
       rw [foldl_comparators_outside cs (c.apply v) c.j h_untouched]
       rw [apply_at_j, bool_max_or]
     | inr hmem =>
       have hno := (List.pairwise_cons.mp hpar).1 c hmem
-      unfold Comparator.overlaps at hno; push_neg at hno
+      unfold Comparator.overlaps at hno; push Not at hno
       have h_vi : c₀.apply v c.i = v c.i :=
         apply_other c₀ v c.i hno.1.symm hno.2.2.1.symm
       have h_vj : c₀.apply v c.j = v c.j :=
@@ -176,15 +176,15 @@ theorem bitonicMerge_exec_eq (k : Nat) {α : Type*} [LinearOrder α] (v : Fin (2
         ((bitonicCompareLayer k).exec v)) := by
   simp only [bitonicMerge, ComparatorNetwork.exec, List.foldl_append]
 
-/-- `bitonicSort (k+1)` decomposes as: sort left, sort right, cross, merge left, merge right. -/
-theorem bitonicSort_exec_eq (k : Nat) {α : Type*} [LinearOrder α] (v : Fin (2^(k+1)) → α) :
-    (bitonicSort (k + 1)).exec v =
+/-- `mergeStep k S` decomposes as: sort left, sort right, cross, merge left, merge right. -/
+theorem mergeStep_exec_eq (k : Nat) (S : ComparatorNetwork (2^k)) {α : Type*} [LinearOrder α] (v : Fin (2^(k+1)) → α) :
+    (mergeStep k S).exec v =
     ((bitonicMerge k).shiftEmbed (2^(k+1)) (2^k) (by rw [Nat.pow_succ]; omega)).exec
       (((bitonicMerge k).shiftEmbed (2^(k+1)) 0 (by rw [Nat.pow_succ]; omega)).exec
         ((bitonicCrossLayer k).exec
-          (((bitonicSort k).shiftEmbed (2^(k+1)) (2^k) (by rw [Nat.pow_succ]; omega)).exec
-            (((bitonicSort k).shiftEmbed (2^(k+1)) 0 (by rw [Nat.pow_succ]; omega)).exec v)))) := by
-  simp only [bitonicSort, ComparatorNetwork.exec, List.foldl_append]
+          ((S.shiftEmbed (2^(k+1)) (2^k) (by rw [Nat.pow_succ]; omega)).exec
+            ((S.shiftEmbed (2^(k+1)) 0 (by rw [Nat.pow_succ]; omega)).exec v)))) := by
+  simp only [mergeStep, ComparatorNetwork.exec, List.foldl_append]
 
 /-! **ShiftEmbed Execution Helpers** -/
 

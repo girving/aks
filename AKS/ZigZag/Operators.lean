@@ -335,7 +335,7 @@ theorem zigzag_walkCLM_eq {n₁ d₁ d₂ : ℕ}
   ext f vk
   -- Unfold both sides
   simp only [RegularGraph.walkCLM_apply, RegularGraph.zigzag, RegularGraph.neighbor,
-             ContinuousLinearMap.mul_apply, withinClusterCLM_apply,
+             mul_apply_eq_comp, withinClusterCLM_apply,
              stepPermCLM_apply, cluster_encode, port_encode]
 
   -- Strategy: convert sum and match divisions, then use helper for summands

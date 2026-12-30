@@ -87,7 +87,7 @@ lemma displaced_split {n : ℕ} (w : Fin n → Fin n) (B₁ B₂ threshold : ℕ
         simp only [mem_filter, mem_univ, true_and, mem_union] at hp ⊢
         by_cases hge : B₂ ≤ pos.val
         · left; exact ⟨hge, hp.2⟩
-        · right; push_neg at hge; exact ⟨hp.1, hge, hp.2⟩
+        · right; push Not at hge; exact ⟨hp.1, hge, hp.2⟩
     _ ≤ _ := card_union_le _ _
 
 /-- Far positions (≥ 2*halfLen) are unchanged by prefix shiftEmbed at offset 0. -/
@@ -157,11 +157,11 @@ lemma prefix_halver_near_bound (halfLen n : ℕ) (ε₀ : ℝ) (hε₀ : 0 ≤ �
     apply Finset.card_le_card_of_injOn f
     · intro pos hp
       simp only [mem_coe, mem_filter, mem_univ, true_and] at hp ⊢
-      simp only [f, dif_pos hp.2.1]
+      simp only [f, dite_eq_left hp.2.1]
       exact ⟨hp.1, by rw [← h_exec_val pos hp.2.1]; exact hp.2.2⟩
     · intro a₁ ha₁ b₁ hb₁ hab
       simp only [mem_coe, mem_filter, mem_univ, true_and] at ha₁ hb₁
-      simp only [f, dif_pos ha₁.2.1, dif_pos hb₁.2.1, Fin.mk.injEq] at hab
+      simp only [f, dite_eq_left ha₁.2.1, dite_eq_left hb₁.2.1, Fin.mk.injEq] at hab
       exact Fin.ext hab
   calc ((univ.filter (fun pos : Fin n ↦ halfLen ≤ pos.val ∧ pos.val < 2 * halfLen ∧
         (exec_v pos).val < threshold)).card : ℝ)
@@ -271,7 +271,7 @@ lemma sep_initial_levels_bound
             exact_mod_cast h_suffix_helps
         _ ≤ D + ε₀ * ↑threshold := by
           -- After prefix only, split into far (≥ 2*halfLen) and near ([halfLen, 2*halfLen))
-          rw [dif_pos h_prefix_fit]
+          rw [dite_eq_left h_prefix_fit]
           have hsplit := displaced_split
             (((halverNet halfLen).shiftEmbed n 0 h_prefix_fit).exec w)
             halfLen (2 * halfLen) threshold
@@ -311,7 +311,7 @@ lemma sep_initial_levels_bound
               linarith
     · -- No-op case: prefix doesn't fit (2*halfLen > n)
       -- Don't unfold sepLevelComparators; use exec_displaced_le as black box
-      push_neg at h_prefix_fit
+      push Not at h_prefix_fit
       have hhl_ge : n / 2 ≤ halfLen := by omega
       calc (↑(univ.filter (fun pos : Fin n ↦ halfLen ≤ pos.val ∧
               ((⟨sepLevelComparators n halverNet m₀ j⟩ : ComparatorNetwork n).exec w pos).val <
@@ -346,7 +346,7 @@ theorem separatorNet_sepInitial (γ ε : ℚ) (hγ : 0 < γ) (hε : 0 < ε)
   set t := sepTotalLayers γ with ht_def
   set ε₀_Q := ε / ↑t with hε₀_Q_def
   have hε₀_Q_pos : (0 : ℚ) < ε₀_Q := div_pos hε (Nat.cast_pos.mpr (sepTotalLayers_pos γ))
-  set family := halvers ε₀_Q hε₀_Q_pos
+  set family := LPS.halversAt ε₀_Q hε₀_Q_pos
   set m₀ := sepBaseChunk γ (2 * m) with hm₀_def
   set K := numSepLevels γ + 1 with hK_def
   have hm₀_eq : m₀ = ⌊(γ : ℚ) * ↑(2 * m)⌋₊ := sepBaseChunk_eq_floor γ (2 * m) hfloor_pos
@@ -488,7 +488,7 @@ lemma displaced_final_split {n : ℕ} (w : Fin n → Fin n) (B₁ B₂ thresh : 
         simp only [mem_filter, mem_univ, true_and, mem_union] at hp ⊢
         by_cases hlt : pos.val < B₁
         · left; exact ⟨hlt, hp.2⟩
-        · right; push_neg at hlt; exact ⟨hlt, hp.1, hp.2⟩
+        · right; push Not at hlt; exact ⟨hlt, hp.1, hp.2⟩
     _ ≤ _ := card_union_le _ _
 
 /-- Far positions (< offset) unchanged by suffix shiftEmbed. -/
@@ -659,7 +659,7 @@ lemma sep_final_levels_bound
           (if h : (n - 2 * halfLen) + 2 * halfLen ≤ n then
             ((halverNet halfLen).shiftEmbed n (n - 2 * halfLen) h).comparators
           else []) from rfl,
-        ComparatorNetwork.exec_append, dif_pos h_suffix_fit]
+        ComparatorNetwork.exec_append, dite_eq_left h_suffix_fit]
       set w_prefix := (⟨if h : 0 + 2 * halfLen ≤ n then
         ((halverNet halfLen).shiftEmbed n 0 h).comparators else []⟩ :
         ComparatorNetwork n).exec w
@@ -703,7 +703,7 @@ lemma sep_final_levels_bound
             exact_mod_cast hsplit
         _ ≤ D + ε₀ * ↑(n - thresh) := by push_cast; linarith
     · -- No-op case
-      push_neg at h_suffix_fit
+      push Not at h_suffix_fit
       have hhl_ge : halfLen ≥ n / 2 := by omega
       calc (↑(univ.filter (fun pos : Fin n ↦ pos.val < n - halfLen ∧
               thresh ≤ ((⟨sepLevelComparators n halverNet m₀ j⟩ :
@@ -738,7 +738,7 @@ theorem separatorNet_sepFinal (γ ε : ℚ) (hγ : 0 < γ) (hε : 0 < ε)
   set t := sepTotalLayers γ with ht_def
   set ε₀_Q := ε / ↑t with hε₀_Q_def
   have hε₀_Q_pos : (0 : ℚ) < ε₀_Q := div_pos hε (Nat.cast_pos.mpr (sepTotalLayers_pos γ))
-  set family := halvers ε₀_Q hε₀_Q_pos
+  set family := LPS.halversAt ε₀_Q hε₀_Q_pos
   set m₀ := sepBaseChunk γ (2 * m) with hm₀_def
   set K := numSepLevels γ + 1 with hK_def
   have hm₀_eq : m₀ = ⌊(γ : ℚ) * ↑(2 * m)⌋₊ := sepBaseChunk_eq_floor γ (2 * m) hfloor_pos
@@ -761,7 +761,7 @@ theorem separatorNet_sepFinal (γ ε : ℚ) (hγ : 0 < γ) (hε : 0 < ε)
     rw [hsep_eq, ComparatorNetwork.exec_append]
   -- Open SepInitial (order dual), simplify
   intro γ' hγ' hγ'_le
-  simp only [Fintype.card_orderDual, Fintype.card_fin, rank_fin_od]
+  simp only [Fintype.card_orderDual, Fintype.card_fin, rank_fin_od, rank_fin_od_apply]
   simp_rw [hresult_eq, floor_rat_real_mul_nat γ (2 * m) hγ.le, ← hm₀_eq]
   -- Bridge from OD conditions to val conditions via suffices
   set threshold := ⌊γ' * ↑(2 * m)⌋₊ with hthresh_def
@@ -900,7 +900,7 @@ theorem separatorNet_isHalver (γ ε : ℚ) (hγ : 0 < γ) (hε : 0 < ε)
   set t := sepTotalLayers γ
   set ε₀_Q := ε / ↑t with hε₀_Q_def
   have hε₀_Q_pos : (0 : ℚ) < ε₀_Q := div_pos hε (Nat.cast_pos.mpr (sepTotalLayers_pos γ))
-  set family := halvers ε₀_Q hε₀_Q_pos
+  set family := LPS.halversAt ε₀_Q hε₀_Q_pos
   set m₀ := sepBaseChunk γ (2 * m)
   set K := numSepLevels γ + 1
   -- ε₀ ≤ ε
