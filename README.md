@@ -72,7 +72,7 @@ The depth bound is `(network n).depth ≤ C · ⌈log₂ n⌉` where C is a comp
 
 | Date | C | Change |
 |---|---|---|
-| 6 March 2026 | 141 × 10⁶² | Initial proof, unoptimised MGG path |
+| 6 March 2026 | 1.41 × 10⁶⁴ | Initial proof, unoptimised MGG path |
 | 30 December 2026 | 72039 | LPS Ramanujan graphs and block halvers |
 |  | 26730 | Seiferas parameters retuned with the halvers |
 | 31 December 2026 | 24057 | Separators with disjoint prefix and suffix halvers |
