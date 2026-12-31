@@ -11,9 +11,10 @@ pub fn nu_terms(a: f64, g: f64, e: f64) -> Option<[(&'static str, f64); 4]> {
     let x = 2.0 * e * a;
     if x * x >= 1.0 { return None; }
     Some([
-        ("hC3", 4.0 * g * a + 2.5 / a),
+        ("hC3", 4.0 * g * a + 0.5 / a + 1.0 / (2.0 * a - 1.0)),
         ("hC4_gt1", 2.0 * a * e + 1.0 / a),
-        ("hleaf", 4.5 / a),
+        // `4 γc ≤ ν (ν - 1/(2A))`, as a lower bound on `ν`
+        ("hleaf", { let c = 4.0 * g.max(1.0 / (a * a)); let h = 0.25 / a; h + (h * h + c).sqrt() }),
         ("hC4_eq1", (2.0 * g * e * a + e * g / a + e / (2.0 * a) + 2.0 * g * e * a / (1.0 - x * x)
             + 2.0 / (8.0 * a * a * a - 2.0 * a) + g / a) / g),
     ])
@@ -63,7 +64,7 @@ pub fn check_exact(g: &BigRational, e: &BigRational, nu: &BigRational, a: &BigRa
     need("hA", *a > one);
     need("hν", nu.is_positive() && *nu < one);
     need("h2εA", x2 < one);
-    need("hC3", *nu >= q(4, 1) * g * a + q(5, 2) / a);
+    need("hC3", *nu >= q(4, 1) * g * a + &one / (&two * a) + &one / (&two * a - &one));
     need("hC4_gt1", &two * a * e + &one / a <= *nu);
     let a3 = a * a * a;
     let inv = &one / (q(8, 1) * &a3 - &two * a);
@@ -73,7 +74,8 @@ pub fn check_exact(g: &BigRational, e: &BigRational, nu: &BigRational, a: &BigRa
         need("hC4_eq1", lhs <= g * nu);
     }
     need("hC_bound", q(6, 1) * a / (q(4, 1) + &two * g) <= q(1024, 1));
-    need("hleaf", q(9, 2) <= nu * a);
+    let gc = if *g >= &one / (a * a) { g.clone() } else { &one / (a * a) };
+    need("hleaf", q(4, 1) * gc <= nu * (nu - &one / (&two * a)));
     bad
 }
 

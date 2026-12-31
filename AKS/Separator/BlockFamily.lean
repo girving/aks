@@ -118,7 +118,7 @@ def sepPrimes : Primes where
   hp4 t := by rcases t with _ | _ | t <;> simp only [sepP]
 
 /-- The configuration used by the main theorem (`rust/search-damped.rs`): `4` rounds of degrees
-    `4094, 510, 62, 62` on up to `2^23` rows, `γmin = 1/359`, `ε = 33245/10⁷`. Depth `903`. -/
+    `4094, 510, 62, 62` on up to `2^23` rows, `γmin = 1/202`, `ε = 21694/10⁷`. Depth `903`. -/
 def sepCfg : SepCfg where
   P := sepPrimes
   T := 4
@@ -129,10 +129,10 @@ def sepCfg : SepCfg where
   H := 4063232
   Rlo := 7999517
   X₀ := 4094
-  ε := 33245 / 10000000
-  γmin := 1 / 359
-  κ := 4818 / 10000
-  p₀ := 1 / 718
+  ε := 21694 / 10000000
+  γmin := 1 / 202
+  κ := 3618 / 10000
+  p₀ := 1 / 404
   βu := sepBu
   hl t := by rcases t with _ | _ | t <;> simp only [sepP, sepL, sepPrimes] <;> norm_num
   ha t := by rcases t with _ | _ | t <;> simp only [sepP, sepA, sepPrimes] <;> norm_num

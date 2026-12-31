@@ -51,8 +51,11 @@ structure Params where
   hν_lt : ν < 1
   /-- Convergence: `(2εA)² < 1` -/
   h2εA : (2 * ε * A) ^ 2 < 1
-  /-- Clause 3 capacity bound -/
-  hC3 : ν ≥ 4 * γ * A + 5 / (2 * A)
+  /-- Clause 3 capacity bound. Seiferas (2009, §5) charges a whole item for a bag whose
+      children hold odd counts; here an odd child count forces its ancestors to hold at least
+      `2^(l+1)` items (conservation), so it only occurs where `cap ≥ 2(2A − 1)`, and costs
+      `1/(2A − 1)` of capacity (`Sizes.two_mul_odd_le_capacity`). -/
+  hC3 : ν ≥ 4 * γ * A + 1 / (2 * A) + 1 / (2 * A - 1)
   /-- j ≥ 2 stranger decay: `2Aε + 1/A ≤ ν` -/
   hC4_gt1 : 2 * A * ε + 1 / A ≤ ν
   /-- j = 1 master constraint.
@@ -71,9 +74,10 @@ structure Params where
   /-- Capacity bound: ensures `6A/(4+2γ) ≤ 2^k` for `k ≥ 10`.
       The constant 1024 = 2^10. -/
   hC_bound : 6 * A / (4 + 2 * γ) ≤ 1024
-  /-- Leaf-children slack: `νA ≥ 9/2`, so `(ν − 1/(2A))·A ≥ 4` absorbs the rounding of
-      bags whose children are leaves. Weaker than the `γA² ≥ 1` this replaced (with `hC3`). -/
-  hleaf : 9 / 2 ≤ ν * A
+  /-- Leaf-children slack: bags whose children are leaves have capacity at least `ν/γc`
+      (`numStages_hfl`), so `(ν − 1/(2A))·ν/γc ≥ 4` absorbs the up to `4` items the leaves
+      send back up. Here `γc = max γ (1/A²)` (`Params.γc`). -/
+  hleaf : 4 * max γ (1 / A ^ 2) ≤ ν * (ν - 1 / (2 * A))
   /-- Numerator of the stages-per-level ratio `sa / sb ≥ ln(2A) / ln(1/ν)`. -/
   sa : ℕ
   /-- Denominator of the stages-per-level ratio. -/
@@ -85,14 +89,14 @@ structure Params where
   hsf : ν ^ sa * (2 * A) ^ sb ≤ 1
 
 /-- Concrete parameters, tuned for depth (`rust/search-damped.rs`, `docs/constants.md`): the
-    LPS block separators of `LPS.sepCfg` (depth `903`, `γmin = 1/359`, `ε = 33245/10⁷`), and
-    `941/312` stages per level. Seiferas (2009, p.6) uses `γ = 1/100, ε = 1/100, ν = 13/20,
+    LPS block separators of `LPS.sepCfg` (depth `903`, `γmin = 1/202`, `ε = 21694/10⁷`), and
+    `58/25` stages per level. Seiferas (2009, p.6) uses `γ = 1/100, ε = 1/100, ν = 13/20,
     A = 10`. -/
 def seiferasParams : Params where
-  γ := 1 / 359
-  ε := 33245 / 10000000
-  ν := 1679 / 5000
-  A := 215 / 16
+  γ := 1 / 202
+  ε := 21694 / 10000000
+  ν := 182 / 625
+  A := 35 / 4
   hγ_pos := by decide +kernel
   hγ_half := by decide +kernel
   hε_pos := by decide +kernel
@@ -106,8 +110,8 @@ def seiferasParams : Params where
   hC4_eq1 := by decide +kernel
   hC_bound := by decide +kernel
   hleaf := by decide +kernel
-  sa := 941
-  sb := 312
+  sa := 58
+  sb := 25
   hsb := by decide +kernel
   hsf := by decide +kernel
   sep := LPS.sepCfg.nets
@@ -178,7 +182,9 @@ theorem Params.one_le_γc_A2 (p : Params) : 1 ≤ p.γc * p.A ^ 2 := by
 /-- `γc · A ≤ ν`: from `hC3` (`γA ≤ ν`) and `hC4_gt1` (`1/A ≤ ν`). -/
 theorem Params.γc_A_le (p : Params) : p.γc * p.A ≤ p.ν := by
   have hA : (0:ℚ) < p.A := by linarith [p.hA]
-  have h5 : (0:ℚ) ≤ 5 / (2 * p.A) := by positivity
+  have h5 : (0:ℚ) ≤ 1 / (2 * p.A) + 1 / (2 * p.A - 1) := by
+    have : (0:ℚ) < 2 * p.A - 1 := by linarith [p.hA]
+    positivity
   have h2 : (0:ℚ) ≤ 2 * p.A * p.ε := by have := p.hε_pos; positivity
   unfold Params.γc
   rcases max_cases p.γ (1 / p.A ^ 2) with ⟨h, _⟩ | ⟨h, _⟩ <;> rw [h]
@@ -403,12 +409,12 @@ theorem numStages_add_two_le (p : Params) (k T : ℕ) (hk : 2 ≤ k) (hT2 : 2 �
   have hν := p.hν_pos
   -- γc < ν² A²: γc ≤ 1/2 or 1/A², and ν A ≥ 9/2
   have hγc : p.γc < p.ν ^ 2 * p.A ^ 2 := by
-    have hνA : (81:ℚ) / 4 ≤ (p.ν * p.A) ^ 2 := by nlinarith [p.hleaf]
+    -- `4 γc ≤ ν (ν − 1/(2A)) < ν² ≤ ν² A²`
+    have h1 : 4 * p.γc ≤ p.ν * (p.ν - 1 / (2 * p.A)) := p.hleaf
+    have h2 : 0 < p.ν * (1 / (2 * p.A)) := by positivity
     have hA2 : (1:ℚ) < p.A ^ 2 := by nlinarith [p.hA]
-    unfold Params.γc
-    rcases max_cases p.γ (1 / p.A ^ 2) with ⟨h, _⟩ | ⟨h, _⟩ <;> rw [h]
-    · nlinarith [p.hγ_half]
-    · rw [div_lt_iff₀ (by positivity)]; nlinarith
+    have h3 : p.ν ^ 2 ≤ p.ν ^ 2 * p.A ^ 2 := le_mul_of_one_le_right (by positivity) hA2.le
+    nlinarith [p.γc_pos]
   have hcap : capacity p (k' + 2) T' k' * (p.ν ^ 2 * p.A ^ 2) =
       (2 * p.A) ^ (k' + 2) * p.ν ^ (T' + 2) := by
     unfold capacity; ring

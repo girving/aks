@@ -35,6 +35,7 @@ constraints (`AKS/Bags/Params.lean`).
 | Direct block separator (idea 5): one LPS block network per separator | **3460** |
 | Damped rounding and padding counted once in the separator's mixing argument | **3055** |
 | A different LPS degree in each merge round, on any row count | **2724** |
+| Odd bag counts charged against the items above them (`hC3`, `hleaf`) | **2095** |
 
 Proved parameters: `A = 91/8, γ = 1/256, ε = 1/225, ν = 497/1250`, stages per level
 `sa/sb = 1223/361 ≈ 3.388` (`L = 3.38776`); `K = 8`, `ε₀ = 1/2025`; halver `LPS.cfg2025`:
@@ -217,6 +218,19 @@ odd items per bag (two children each kicking up a middle item) against `cap ≥ 
 and `hleaf` covers leaf children. Odd counts are common (about a third of nonempty bags), so
 evenness is not the reason; the worst bags never combine odd children with a full parent.
 Routes: a sharper invariant for the recurrence, or a network change that avoids odd kicks.
+
+**Done (route 1): 2724 → 2095.** The counts at each level are the same in every bag, and
+`Σ 2^l bagCard(l) = 2^k`, so an odd count at level `l + 1`, below an empty level `l`, needs
+`Σ_{j<l} 2^j bagCard(j) ≥ 2^(l+1)` (`Sizes.two_pow_le_above_of_odd`). The capacities above give at
+most `2^l cap(l)/(2A − 1)` (`sum_capacity_below`), so odd kicks only happen where
+`cap ≥ 2(2A − 1)` and cost `1/(2A − 1)`: `hC3` is now `ν ≥ 4γA + 1/(2A) + 1/(2A − 1)`, with no
+`cap ≥ A` case split. Bags with leaf children have `cap ≥ ν/γc` (`numStages_hfl`), so `hleaf`
+is now `4γc ≤ ν(ν − 1/(2A))`. `rust/bag-odd.rs` measured the real excess (under 1 item, against
+the 2 charged); the new `hC3` is still `≈ 0.02` above the simulated least `ν`.
+`rust/search-damped.rs 4094 23 4093:12:11 509:9:14 61:6:17 61:6:17`: `γ = 1/202`,
+`ε = 21694/10⁷`, `κ = 3618/10⁴`, `p₀ = 1/404`, `A = 35/4`, `ν = 182/625`, ratio `58/25`,
+`C = ⌈58 · 903/25⌉ = 2095` (float optimum ≈ 2094). Size constant `⌈2095/2⌉ = 1048`. Searching
+degree sequences again (`rust/search-multi.rs`) finds at best ≈ 2079, under 1% better.
 
 **`γ/A` is a correction to the paper.** Seiferas bounds the C-natives sent to B by
 `(c − d/2)⁺` plus halving errors. With `s_high` strangers above D's interval, C-natives occupy

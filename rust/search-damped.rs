@@ -76,7 +76,7 @@ fn main() {
         for ai in a16 - 24..=a16 + 24 {
             let af = ai as f64 / 16.0;
             let nu = ((nu_min(af, g, e) * (1.0 + 1e-9)) * 1e4).ceil() / 1e4;
-            if nu >= 1.0 || 4.5 > nu * af { continue; }
+            if nu >= 1.0 { continue; }
             let lr = (2.0 * af).ln() / (1.0 / nu).ln();
             out.push((lr * s as f64, gi, e, k, m, ai, nu));
         }

@@ -359,7 +359,7 @@ const PROOF_DATA = {
     { id: "seiferasNetwork", file: "AKS/Bags/Network.lean", line: 485, status: "proved", kind: "def", milestone: true,
       sig: "seiferasNetwork (p : Params) (k : ℕ) : ComparatorNetwork (2 ^ k)",
       desc: "Seiferas sorting network at power-of-2 sizes. Runs stages + finishAt to sort bags." },
-    { id: "seiferasNetwork_depth_le", file: "AKS/Bags/Depth.lean", line: 429, status: "proved", kind: "theorem",
+    { id: "seiferasNetwork_depth_le", file: "AKS/Bags/Depth.lean", line: 432, status: "proved", kind: "theorem",
       sig: "seiferasNetwork_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) :\n  (seiferasNetwork p k).depth ≤ p.depth * k",
       desc: "Depth bound: O(log n) with constant p.depth." },
     { id: "seiferasNetwork_sorts", file: "AKS/Bags/Sorts.lean", line: 838, status: "proved", kind: "theorem",
@@ -492,7 +492,7 @@ const PROOF_DATA = {
     { id: "bagCard_le_bagSize", file: "AKS/Bags/Sizes.lean", line: 470, status: "proved", kind: "theorem",
       sig: "bagCard_le_bagSize :\n  bagCard p k t l ≤ bagSize k l",
       desc: "Structural bound: each bag has at most bagSize = 2^k/2^l items. Follows from conservation via single_le_sum." },
-    { id: "bagCard_le_capacity", file: "AKS/Bags/Sizes.lean", line: 580, status: "proved", kind: "theorem",
+    { id: "bagCard_le_capacity", file: "AKS/Bags/Sizes.lean", line: 677, status: "proved", kind: "theorem",
       sig: "bagCard_le_capacity :\n  (bagCard p k t l : ℚ) ≤ capacity p k t l",
       desc: "Parametric capacity bound (Seiferas 2009, 3rd invariant condition). Under C3 constraint (ν ≥ 4γA + 5/(2A)) and minimum capacity, bag sizes are bounded by 2^k·ν^t·A^l. Proved by induction on t." },
 

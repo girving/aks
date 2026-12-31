@@ -21,11 +21,11 @@ theorem network_sorts (n : ℕ) : (network n).Sorts
 
 /-- Our network has `O(log n)` depth -/
 theorem network_depth_le (n : ℕ) :
-    (network n).depth ≤ 2724 * Nat.clog 2 n
+    (network n).depth ≤ 2095 * Nat.clog 2 n
 
 /-- Our network has `O(n log n)` size -/
 theorem network_size_le (n : ℕ) :
-    (network n).size ≤ 1362 * n * Nat.clog 2 n
+    (network n).size ≤ 1048 * n * Nat.clog 2 n
 ```
 
 The size bound is `n/2` times the depth bound: each layer has at most `n/2` comparators.
@@ -78,6 +78,7 @@ The depth bound is `(network n).depth ≤ C · ⌈log₂ n⌉` where C is a comp
 6. **31 December 2026**: C = 3460 (separators made directly from one LPS block network)
 7. **31 December 2026**: C = 3055 (damped rounding in the separator's mixing argument)
 8. **31 December 2026**: C = 2724 (a different LPS degree in each merge round)
+9. **31 December 2026**: C = 2095 (odd bag counts charged against the items above them)
 
 The first constant came from **repeated graph squaring**: the MGG expander has spectral
 gap ≤ 5√2/8 ≈ 0.884, too weak for direct use as a halver, so we squared it 6 times,
@@ -148,6 +149,16 @@ length, and the rounding error of a round grows only to `(p + 2)/(2R)` on `R` ro
 `4094, 510, 62, 62` on up to `2^23` rows, one network has depth `903` and is a
 `(γ, 33245/10⁷)`-separator for every `γ ≥ 1/359`. With `A = 215/16` and `ν = 1679/5000` the bag
 tree takes `941/312 ≈ 3.02` stages per level: `⌈(941/312) · 903⌉ = 2724`.
+
+The ninth constant sharpens the capacity bound. When a bag's children hold an odd number of
+items, each child sends one middle item back up, and Seiferas charges a whole item against
+the smallest capacity, `A`, so `ν` paid `2/A` for it. But the counts at each level are the same
+in every bag, and the network conserves items, so an odd child count forces the levels above to
+hold at least `2^(l+1)` items, which their capacities only allow when `cap ≥ 2(2A − 1)`. The odd
+items then cost `1/(2A − 1)`, not `2/A`, and bags with leaf children can use the stopping rule's
+`cap ≥ ν/γc` instead of `cap ≥ A`. With the same separator network, retuned to
+`(γ, 21694/10⁷)` at `γ = 1/202`, `A = 35/4` and `ν = 182/625` take `58/25 = 2.32` stages per
+level: `⌈(58/25) · 903⌉ = 2095`.
 
 The halver's depth is all Batcher sorting and merging inside blocks: the expander's edges cost
 nothing, and the block size depends on `ε`, not on `n`.

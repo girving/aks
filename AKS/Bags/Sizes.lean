@@ -519,66 +519,163 @@ theorem capacity_mono_level_le (p : Params) (k t : ℕ) {l l' : ℕ} (h : l ≤ 
   | refl => exact le_refl _
   | step _ ih' => exact le_trans ih' (capacity_mono_level p k t _)
 
-/-! **Large-cap slack lemmas (threshold A)** -/
+/-! **Odd child counts** -/
 
-/-- Non-root interior large-cap: `(4γA + 1/(2A))·cap + 2 ≤ ν·cap` when `A ≤ cap`.
-    Slack = `(ν - 4γA - 1/(2A))·cap ≥ 2/A · A = 2`. -/
-private theorem large_cap_interior_slack (p : Params) (cap : ℚ)
-    (hcap : p.A ≤ cap) :
-    (4 * p.γ * p.A + 1 / (2 * p.A)) * cap + 2 ≤ p.ν * cap := by
-  have hA : (0 : ℚ) < p.A := by linarith [p.hA]
-  have h1 : p.ν - 4 * p.γ * p.A - 1 / (2 * p.A) ≥ 2 / p.A := by
-    have : 5 / (2 * p.A) - 1 / (2 * p.A) = 2 / p.A := by field_simp; ring
-    linarith [p.hC3]
-  have cap_nonneg : 0 ≤ cap := le_trans (by positivity : 0 ≤ p.A) hcap
-  have slack_nonneg : 0 ≤ p.ν - 4 * p.γ * p.A - 1 / (2 * p.A) := by
-    linarith [show 2 / p.A > 0 from by positivity]
-  have h3 : 2 / p.A * p.A ≤ (p.ν - 4 * p.γ * p.A - 1 / (2 * p.A)) * cap :=
-    mul_le_mul h1 hcap (by positivity) slack_nonneg
-  have h4 : 2 / p.A * p.A = 2 := by field_simp
+/-- An odd count at level `l` needs `2^l` items above it: by conservation
+    (`bagCard_total`), `2^l · bagCard(l)` plus the levels above is `≡ 0 (mod 2^(l+1))`. -/
+theorem two_pow_le_above_of_odd (p : Params) (k t l : ℕ) (hlk : l < k)
+    (hodd : bagCard p k t l % 2 = 1) :
+    2 ^ l ≤ ∑ j ∈ Finset.range l, 2 ^ j * bagCard p k t j := by
+  have htotal := bagCard_total p k t
+  have hsplit := (Finset.sum_range_add_sum_Ico
+    (fun l' ↦ 2 ^ l' * bagCard p k t l') (by omega : l ≤ k + 1)).symm
+  rw [htotal] at hsplit
+  rw [← Finset.sum_Ico_consecutive (fun l' ↦ 2 ^ l' * bagCard p k t l')
+    (by omega : l ≤ l + 1) (by omega : l + 1 ≤ k + 1)] at hsplit
+  rw [show Finset.Ico l (l + 1) = {l} from Nat.Ico_succ_singleton l,
+    Finset.sum_singleton] at hsplit
+  set B := ∑ j ∈ Finset.range l, 2 ^ j * bagCard p k t j
+  set S := ∑ l' ∈ Finset.Ico (l + 1) (k + 1), 2 ^ l' * bagCard p k t l'
+  have hS : 2 ^ (l + 1) ∣ S :=
+    Finset.dvd_sum (fun l' hl' ↦ dvd_mul_of_dvd_left
+      (Nat.pow_dvd_pow 2 (Finset.mem_Ico.mp hl').1) _)
+  have hk : 2 ^ (l + 1) ∣ 2 ^ k := Nat.pow_dvd_pow 2 (by omega)
+  have h2 : 2 ^ (l + 1) ∣ B + 2 ^ l * bagCard p k t l := by
+    rw [hsplit, ← add_assoc] at hk
+    exact (Nat.dvd_add_left hS).mp hk
+  have hP : 2 ^ l ∣ B := by
+    have h1 : 2 ^ l ∣ B + 2 ^ l * bagCard p k t l :=
+      dvd_trans ⟨2, by rw [pow_succ]⟩ h2
+    exact (Nat.dvd_add_left (dvd_mul_right _ _)).mp h1
+  by_contra hlt
+  push Not at hlt
+  have hB : B = 0 := Nat.eq_zero_of_dvd_of_lt hP hlt
+  rw [hB, Nat.zero_add, pow_succ] at h2
+  have := (Nat.mul_dvd_mul_iff_left (by positivity : 0 < 2 ^ l)).mp h2
+  omega
+
+/-- `(2A − 1) · Σ_{j<l} 2^j cap(j) ≤ 2^l cap(l)`: capacities grow by `A` per level. -/
+theorem sum_capacity_below (p : Params) (k t l : ℕ) :
+    (2 * p.A - 1) * ∑ j ∈ Finset.range l, (2 : ℚ) ^ j * capacity p k t j ≤
+      2 ^ l * capacity p k t l := by
+  induction l with
+  | zero => simp [capacity_nonneg]
+  | succ l ih =>
+    rw [Finset.sum_range_succ, capacity_succ, pow_succ]
+    have hc := capacity_nonneg p k t l
+    have h2 : (0 : ℚ) ≤ 2 ^ l * capacity p k t l := by positivity
+    nlinarith
+
+/-- An odd count just below an empty level `l` costs `1/(2A − 1)` of its capacity: the
+    levels above hold `≥ 2^(l+1)` items (`two_pow_le_above_of_odd`), and at most
+    `2^l cap(l)/(2A − 1)` (`sum_capacity_below`). -/
+theorem two_mul_odd_le_capacity (p : Params) (k t l : ℕ) (hlk : l + 1 < k)
+    (hl : bagCard p k t l = 0)
+    (ih : ∀ j, (bagCard p k t j : ℚ) ≤ capacity p k t j) :
+    2 * ((bagCard p k t (l + 1) % 2 : ℕ) : ℚ) ≤ capacity p k t l / (2 * p.A - 1) := by
+  have hA : (0 : ℚ) < 2 * p.A - 1 := by linarith [p.hA]
+  rw [le_div_iff₀ hA]
+  rcases Nat.mod_two_eq_zero_or_one (bagCard p k t (l + 1)) with h | h
+  · rw [h]; simp only [Nat.cast_zero, mul_zero, zero_mul]; exact capacity_nonneg p k t l
+  · rw [h]
+    have h1 := two_pow_le_above_of_odd p k t (l + 1) hlk h
+    rw [Finset.sum_range_succ, hl, Nat.mul_zero, Nat.add_zero] at h1
+    have h1q : (2 : ℚ) ^ (l + 1) ≤ ∑ j ∈ Finset.range l, (2 : ℚ) ^ j * bagCard p k t j := by
+      exact_mod_cast h1
+    have h2 : ∑ j ∈ Finset.range l, (2 : ℚ) ^ j * bagCard p k t j ≤
+        ∑ j ∈ Finset.range l, (2 : ℚ) ^ j * capacity p k t j :=
+      Finset.sum_le_sum (fun j _ ↦ mul_le_mul_of_nonneg_left (ih j) (by positivity))
+    have h3 := sum_capacity_below p k t l
+    have h4 : (2 * p.A - 1) * 2 ^ (l + 1) ≤ 2 ^ l * capacity p k t l :=
+      le_trans (mul_le_mul_of_nonneg_left (h1q.trans h2) hA.le) h3
+    have h5 : (0 : ℚ) < 2 ^ l := by positivity
+    rw [pow_succ] at h4
+    push_cast
+    nlinarith
+
+/-- Items a bag at level `l` gets back from its children, when `l + 3 ≤ k` and level `l` is
+    empty: `2(2f + r) ≤ 4γA cap(l) + cap(l)/(2A − 1)`, for `r` the children's parity. -/
+theorem children_le (p : Params) (k t l : ℕ) (hlk : l + 3 ≤ k) (hl : bagCard p k t l = 0)
+    (ih : ∀ j, (bagCard p k t j : ℚ) ≤ capacity p k t j) :
+    (2 * splitParentCard (bagCard p k t (l + 1))
+        (fringe p k t (l + 1) (bagCard p k t (l + 1))) : ℚ) ≤
+      4 * p.γ * p.A * capacity p k t l + capacity p k t l / (2 * p.A - 1) := by
+  have hf : fringe p k t (l + 1) (bagCard p k t (l + 1)) = ⌊p.γ * capacity p k t (l + 1)⌋₊ := by
+    simp only [fringe, show ¬(l + 1 = 0) from by omega, show ¬(k ≤ l + 1 + 1) from by omega,
+      ite_false]
+  rw [hf]
+  have hsp : splitParentCard (bagCard p k t (l + 1)) ⌊p.γ * capacity p k t (l + 1)⌋₊ ≤
+      2 * ⌊p.γ * capacity p k t (l + 1)⌋₊ + bagCard p k t (l + 1) % 2 := by
+    simp only [splitParentCard]; omega
+  have hspq : (splitParentCard (bagCard p k t (l + 1)) ⌊p.γ * capacity p k t (l + 1)⌋₊ : ℚ) ≤
+      2 * (⌊p.γ * capacity p k t (l + 1)⌋₊ : ℚ) + ((bagCard p k t (l + 1) % 2 : ℕ) : ℚ) := by
+    exact_mod_cast hsp
+  have hfl := Nat.floor_le (mul_nonneg p.hγ_pos.le (capacity_nonneg p k t (l + 1)))
+  have hfl' : (⌊p.γ * capacity p k t (l + 1)⌋₊ : ℚ) ≤ p.γ * p.A * capacity p k t l :=
+    hfl.trans (le_of_eq (by rw [capacity_succ]; ring))
+  have hr := two_mul_odd_le_capacity p k t l (by omega) hl ih
   linarith
 
-/-- Leaf-children large-cap: `cap/(2A) + 4 ≤ ν·cap` when `A ≤ cap`.
-    Slack = `(ν - 1/(2A))·cap ≥ (ν - 1/(2A))·A = νA - 1/2 ≥ 4` by `hleaf`. -/
-private theorem large_cap_leaf_slack (p : Params) (cap : ℚ)
-    (hcap : p.A ≤ cap) :
+/-! **Slack lemmas** -/
+
+/-- `(4γA + 1/(2A))·cap + cap/(2A − 1) ≤ ν·cap`, by `hC3`. -/
+private theorem interior_slack (p : Params) (cap : ℚ) (hcap : 0 ≤ cap) :
+    (4 * p.γ * p.A + 1 / (2 * p.A)) * cap + cap / (2 * p.A - 1) ≤ p.ν * cap := by
+  have h := mul_le_mul_of_nonneg_right (show 4 * p.γ * p.A + 1 / (2 * p.A) +
+    1 / (2 * p.A - 1) ≤ p.ν from p.hC3) hcap
+  have e : (4 * p.γ * p.A + 1 / (2 * p.A) + 1 / (2 * p.A - 1)) * cap =
+      (4 * p.γ * p.A + 1 / (2 * p.A)) * cap + cap / (2 * p.A - 1) := by ring
+  linarith
+
+/-- Leaf-children: `cap/(2A) + 4 ≤ ν·cap` when `ν/γc ≤ cap`, by `hleaf`. -/
+private theorem leaf_slack (p : Params) (cap : ℚ) (hcap : p.ν / p.γc ≤ cap) :
     1 / (2 * p.A) * cap + 4 ≤ p.ν * cap := by
   have hA : (0 : ℚ) < p.A := by linarith [p.hA]
-  have hslack : (4 : ℚ) ≤ (p.ν - 1 / (2 * p.A)) * p.A := by
-    have : (p.ν - 1 / (2 * p.A)) * p.A = p.ν * p.A - 1 / 2 := by field_simp
-    rw [this]; linarith [p.hleaf]
-  have slack_nonneg : 0 ≤ p.ν - 1 / (2 * p.A) := by
-    by_contra h; push Not at h; nlinarith
-  nlinarith [mul_le_mul_of_nonneg_left hcap slack_nonneg]
+  have hl : 4 * p.γc ≤ p.ν * (p.ν - 1 / (2 * p.A)) := p.hleaf
+  have hd : 0 ≤ p.ν - 1 / (2 * p.A) := by
+    have : (0 : ℚ) ≤ 4 * p.γ * p.A + 1 / (2 * p.A - 1) := by
+      have : (0 : ℚ) < 2 * p.A - 1 := by linarith [p.hA]
+      have := p.hγ_pos; positivity
+    linarith [p.hC3]
+  have h4 : 4 ≤ p.ν * (p.ν - 1 / (2 * p.A)) / p.γc := by
+    rw [le_div_iff₀ p.γc_pos]; linarith
+  have hm := mul_le_mul_of_nonneg_left hcap hd
+  have e : (p.ν - 1 / (2 * p.A)) * (p.ν / p.γc) = p.ν * (p.ν - 1 / (2 * p.A)) / p.γc := by ring
+  nlinarith
 
 /-- Small-cap: `4γA·cap ≤ ν·cap`. Follows directly from `4γA ≤ ν` (from `hC3`). -/
 private theorem small_cap_slack (p : Params) (cap : ℚ) (hcap : 0 ≤ cap) :
     4 * p.γ * p.A * cap ≤ p.ν * cap := by
   have hA : (0 : ℚ) < p.A := by linarith [p.hA]
-  have : 4 * p.γ * p.A ≤ p.ν := by linarith [p.hC3, show (0 : ℚ) < 5 / (2 * p.A) from by positivity]
+  have h1 : (0 : ℚ) < 2 * p.A - 1 := by linarith [p.hA]
+  have : 4 * p.γ * p.A ≤ p.ν := by
+    have : (0 : ℚ) ≤ 1 / (2 * p.A) + 1 / (2 * p.A - 1) := by positivity
+    linarith [p.hC3]
   exact mul_le_mul_of_nonneg_right this hcap
 
 /-! **Parametric Capacity Bound** -/
 
 /-- Bag cardinality bounded by parametric capacity under Seiferas constraints.
 
-    Requires `A ≤ capacity(t, k-2)` so that near-leaf levels have enough
-    capacity for the large-cap argument. Interior levels below the finish level
-    use the small-cap argument (Seiferas 2009, Section 5, Clause 3, `b < A` case).
+    Requires `ν/γc ≤ capacity(t, k-2)` (`numStages_hfl`) so that near-leaf levels have
+    enough capacity. Interior levels below the finish level use the small-cap argument
+    (Seiferas 2009, Section 5, Clause 3, `b < A` case).
 
     Proof by induction on `t` (stage number):
     - Base `t=0`: `bagCard(0,0) = 2^k = cap(0,0)`, rest are 0.
     - Step `t→t+1`: for wrong-parity levels, `bagCard = 0` trivially.
       For right-parity levels, case split on `cap(t, l) ≥ A` vs `cap(t, l) < A`.
-      **Large cap** (`A ≤ cap`): bound `rebagCard` using `splitParentCard ≤ 2f+1`;
-      the `+2` rounding is absorbed since `(ν - 4γA - 1/(2A))·cap ≥ 2/A · A = 2`.
+      **Large cap** (`A ≤ cap`): bound `rebagCard` using `splitParentCard ≤ 2f + r` with
+      `r` the children's parity; an odd child count costs `2 ≤ cap/(2A − 1)`
+      (`two_mul_odd_le_capacity`), which `hC3` pays for. Leaf children send back at most
+      `4`, paid by `hleaf` since `cap ≥ ν/γc`.
       **Small cap** (`cap < A`): ancestor levels have `cap < 1` hence `bagCard = 0`
       (by IH); alternating-level emptiness + conservation give even child bag sizes,
       eliminating the `+1` rounding: `splitParentCard(even, f) ≤ 2f`.
       Then `fromChildren ≤ 4γA·cap ≤ ν·cap` by `hC3`. Small cap can only occur at
-      interior levels (`l + 3 ≤ k`) because `hfl` ensures `cap(k-2) ≥ A`. -/
+      interior levels (`l + 3 ≤ k`) because `hfl` ensures `cap(k-2) ≥ ν/γc ≥ A`. -/
 theorem bagCard_le_capacity (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
-    (hfl : p.A ≤ capacity p k t ((k - 2))) :
+    (hfl : p.ν / p.γc ≤ capacity p k t ((k - 2))) :
     ∀ l, (bagCard p k t l : ℚ) ≤ capacity p k t l := by
   induction t with
   | zero =>
@@ -586,17 +683,21 @@ theorem bagCard_le_capacity (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
     | zero => simp [bagCard, capacity]
     | succ l => simp [bagCard, capacity_nonneg]
   | succ t ih =>
-    -- Derive IH: cap(t, k-2) ≥ A (from cap(t+1, k-2) ≥ A and ν < 1)
-    have hfl_t : p.A ≤ capacity p k t ((k - 2)) := by
+    -- Derive IH: cap(t, k-2) ≥ ν/γc (from cap(t+1, k-2) ≥ ν/γc and ν < 1)
+    have hX : 0 ≤ p.ν / p.γc := div_nonneg p.hν_pos.le p.γc_pos.le
+    have hfl_t : p.ν / p.γc ≤ capacity p k t ((k - 2)) := by
       by_contra h; push Not at h
       have h1 := capacity_stage_succ p k t ((k - 2))
-      have h2 : p.ν * capacity p k t ((k - 2)) < p.ν * p.A :=
+      have h2 : p.ν * capacity p k t ((k - 2)) < p.ν * (p.ν / p.γc) :=
         mul_lt_mul_of_pos_left h p.hν_pos
-      have h3 : p.ν * p.A ≤ 1 * p.A :=
-        mul_le_mul_of_nonneg_right p.hν_lt.le (by linarith [p.hA])
+      have h3 : p.ν * (p.ν / p.γc) ≤ 1 * (p.ν / p.γc) :=
+        mul_le_mul_of_nonneg_right p.hν_lt.le hX
       linarith
     have ih := ih hfl_t
     have hA_pos : (0 : ℚ) < p.A := by linarith [p.hA]
+    have hfl_A : p.A ≤ capacity p k t ((k - 2)) := by
+      refine le_trans ?_ hfl_t
+      rw [le_div_iff₀ p.γc_pos]; linarith [p.γc_A_le]
     -- Abbreviations
     let sz l' := bagCard p k t l'
     let f l' := fringe p k t l' (sz l')
@@ -649,58 +750,39 @@ theorem bagCard_le_capacity (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
           by_cases hcap_A : p.A ≤ cap l
           · /-  LARGE CAP: A ≤ cap(l). -/
             by_cases hl0 : l = 0
-            · -- Root large cap
+            · -- Root large cap: level 0 is empty at `t`, so the root keeps nothing
               subst hl0
               have hf0 : f 0 = 0 := by show fringe p k t 0 _ = _; simp [fringe]
-              suffices h : (rebagCard k sz f 0 : ℚ) ≤ 4 * p.γ * p.A * cap 0 + 2 by
-                have hle : 4 * p.γ * p.A * cap 0 + 2 ≤
-                    (4 * p.γ * p.A + 1 / (2 * p.A)) * cap 0 + 2 := by
-                  have : 0 ≤ 1 / (2 * p.A) * cap 0 :=
-                    mul_nonneg (by positivity) (capacity_nonneg p k t 0)
-                  nlinarith
-                exact le_trans h (le_trans hle (large_cap_interior_slack p (cap 0) hcap_A))
-              simp only [rebagCard, hlk'', ite_true, hf0, splitParentCard_zero]
-              have hroot_even := bagCard_root_even p k (by omega) t
-              rw [show sz 0 % 2 = 0 from Nat.dvd_iff_mod_eq_zero.mp hroot_even]
-              have hf1 : f 1 = ⌊p.γ * capacity p k t 1⌋₊ := by
-                show fringe p k t 1 _ = _
-                simp only [fringe, show ¬((1 : ℕ) = 0) from by omega,
-                  show ¬(k ≤ 1 + 1) from by omega, ite_false]
-              rw [hf1]; push_cast
-              have h1 := splitParentCard_le_cast (sz 1) (⌊p.γ * capacity p k t 1⌋₊)
-              have h2 : (⌊p.γ * capacity p k t 1⌋₊ : ℚ) ≤ p.γ * capacity p k t 1 :=
-                Nat.floor_le (mul_nonneg p.hγ_pos.le (capacity_nonneg p k t 1))
-              have h3 : p.γ * capacity p k t 1 = p.γ * p.A * cap 0 := by
-                rw [capacity_succ]; ring
+              have hch : (2 * splitParentCard (sz 1) (f 1) : ℚ) ≤
+                  4 * p.γ * p.A * cap 0 + cap 0 / (2 * p.A - 1) :=
+                children_le p k t 0 (by omega) hl_empty ih
+              have hsl := interior_slack p (cap 0) (capacity_nonneg p k t 0)
+              have hsz0 : sz 0 = 0 := hl_empty
+              simp only [rebagCard, hlk'', ite_true, hf0, hsz0, splitParentCard_zero,
+                Nat.zero_mod, Nat.add_zero]
+              push_cast
+              have : 0 ≤ 1 / (2 * p.A) * cap 0 :=
+                mul_nonneg (by positivity) (capacity_nonneg p k t 0)
               nlinarith
             · -- Non-root large cap
               have hl1 : 1 ≤ l := by omega
               have hfp := hfp_bound hl1
               by_cases hic : l + 3 ≤ k
               · -- Interior children
-                suffices h : (rebagCard k sz f l : ℚ) ≤
-                    (4 * p.γ * p.A + 1 / (2 * p.A)) * cap l + 2 from
-                  le_trans h (large_cap_interior_slack p (cap l) hcap_A)
+                have hch : (2 * splitParentCard (sz (l + 1)) (f (l + 1)) : ℚ) ≤
+                    4 * p.γ * p.A * cap l + cap l / (2 * p.A - 1) :=
+                  children_le p k t l hic hl_empty ih
+                have hsl := interior_slack p (cap l) (capacity_nonneg p k t l)
                 simp only [rebagCard, hlk'', ite_true, show ¬(l = 0) from hl0, ite_false]
                 push_cast
-                have hf_eq : f (l + 1) = ⌊p.γ * capacity p k t (l + 1)⌋₊ := by
-                  show fringe p k t (l + 1) _ = _
-                  simp only [fringe, show ¬(l + 1 = 0) from by omega,
-                    show ¬(k ≤ l + 1 + 1) from by omega, ite_false]
-                have hfl' : (f (l + 1) : ℚ) ≤ p.γ * capacity p k t (l + 1) := by
-                  rw [hf_eq]
-                  exact Nat.floor_le (mul_nonneg p.hγ_pos.le (capacity_nonneg p k t (l + 1)))
-                have h1 : (splitParentCard (sz (l + 1)) (f (l + 1)) : ℚ) ≤
-                    2 * (p.γ * capacity p k t (l + 1)) + 1 := by linarith [splitParentCard_le_cast (sz (l + 1)) (f (l + 1))]
-                have h3 : capacity p k t (l + 1) = p.A * cap l :=
-                  capacity_succ p k t l
-                rw [h3] at h1
                 have h_eq : cap l / (2 * p.A) = 1 / (2 * p.A) * cap l := by ring
-                nlinarith
+                linarith
               · -- Leaf children
+                have hcl : p.ν / p.γc ≤ cap l :=
+                  le_trans hfl_t (capacity_mono_level_le p k t (by omega))
                 suffices h : (rebagCard k sz f l : ℚ) ≤
                     1 / (2 * p.A) * cap l + 4 from
-                  le_trans h (large_cap_leaf_slack p (cap l) hcap_A)
+                  le_trans h (leaf_slack p (cap l) hcl)
                 simp only [rebagCard, hlk'', ite_true, show ¬(l = 0) from hl0, ite_false]
                 push_cast
                 have hle : sz (l + 1) ≤ bagSize k (l + 1) :=
@@ -819,11 +901,11 @@ theorem bagCard_le_capacity (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
               exact le_trans hbd (small_cap_slack p (cap l) (capacity_nonneg p k t l))
 
 /-- Bridge: `t ≤ numStages` implies the convergence-level capacity bound needed by
-    `bagCard_le_capacity`. At `numStages`, `cap(cl) ≥ ν/γ ≥ A` (from hC3).
+    `bagCard_le_capacity`. At `numStages`, `cap(cl) ≥ ν/γc`.
     For `t ≤ numStages`, capacity is even larger. -/
 theorem numStages_hfl (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
     (ht : t ≤ numStages p k) :
-    p.A ≤ capacity p k t ((k - 2)) := by
+    p.ν / p.γc ≤ capacity p k t ((k - 2)) := by
   have hpos := numStages_pos p k (by omega)
   have hpre := numStages_pre p k (numStages p k - 1) (by omega)
   -- cap(ns-1, cl) = cap(ns, cl) / ν
@@ -844,9 +926,6 @@ theorem numStages_hfl (p : Params) (k : ℕ) (hk : 10 ≤ k) (t : ℕ)
     simp only [mul_one] at h
     have heq : p.ν * (p.γc * (cns / p.ν)) = cns * p.γc := by field_simp
     linarith
-  -- A ≤ ν/γc from `γc · A ≤ ν`
-  have hA_le_νγ : p.A ≤ p.ν / p.γc := by
-    rw [le_div_iff₀ p.γc_pos]; linarith [p.γc_A_le]
-  exact le_trans hA_le_νγ (le_trans hνγ_le (numStages_cap_mono p k t _ ht))
+  exact le_trans hνγ_le (numStages_cap_mono p k t _ ht)
 
 end

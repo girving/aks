@@ -43,15 +43,18 @@ theorem le_mul_ceilDiv (x b : ℕ) (hb : 0 < b) : x ≤ b * ((x + b - 1) / b) :=
   have h2 := Nat.mod_lt (x + b - 1) hb
   omega
 
-/-- `sb ≤ sa`: at least one stage per level, since `2Aν ≥ 5 > 1` (by `hC3`) and `2A > 1`. -/
+/-- `sb ≤ sa`: at least one stage per level, since `2Aν ≥ 1` (by `hC3`) and `2A > 1`. -/
 theorem Params.sb_le_sa (p : Params) : p.sb ≤ p.sa := by
   by_contra h; push Not at h
   have hA0 : (0:ℚ) < p.A := by linarith [p.hA]
   have hA : (1:ℚ) < 2 * p.A := by linarith [p.hA]
   have hνA : (1:ℚ) ≤ p.ν * (2 * p.A) := by
     have h4 : (0:ℚ) ≤ 4 * p.γ * p.A := by have := p.hγ_pos; positivity
-    have h5 : 5 / (2 * p.A) ≤ p.ν := by linarith [p.hC3]
-    have h6 : 5 / (2 * p.A) * (2 * p.A) ≤ p.ν * (2 * p.A) :=
+    have h7 : (0:ℚ) ≤ 1 / (2 * p.A - 1) := by
+      have : (0:ℚ) < 2 * p.A - 1 := by linarith
+      positivity
+    have h5 : 1 / (2 * p.A) ≤ p.ν := by linarith [p.hC3]
+    have h6 : 1 / (2 * p.A) * (2 * p.A) ≤ p.ν * (2 * p.A) :=
       mul_le_mul_of_nonneg_right h5 (by linarith)
     rw [div_mul_cancel₀ _ (by linarith)] at h6; linarith
   have e : p.ν ^ p.sa * (2 * p.A) ^ p.sb =
@@ -459,13 +462,13 @@ theorem seiferasNetwork_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (hS : 6 
 
 /-! **Concrete Depth Bound** -/
 
-/-- The exact value of `seiferasParams.depth`: `⌈(941/312) · 903⌉`, i.e. `941/312` stages per
+/-- The exact value of `seiferasParams.depth`: `⌈(58/25) · 903⌉`, i.e. `58/25` stages per
     level, each one LPS block separator of depth `903` (`LPS.sepCfg`). -/
-theorem seiferasParams_depth_eq : seiferasParams.depth = 2724 := by decide +kernel
+theorem seiferasParams_depth_eq : seiferasParams.depth = 2095 := by decide +kernel
 
 theorem seiferasParams_stageDepth : 6 ≤ stageDepth seiferasParams := by decide +kernel
 
 /-- Concrete bound on `seiferasParams.depth` -/
-theorem seiferasParams_depth_le : seiferasParams.depth ≤ 2724 := seiferasParams_depth_eq.le
+theorem seiferasParams_depth_le : seiferasParams.depth ≤ 2095 := seiferasParams_depth_eq.le
 
 end

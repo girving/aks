@@ -11,8 +11,8 @@ module
 
   Three results:
   1. `network_sorts`: the network sorts all inputs
-  2. `network_depth_le`: `depth ≤ 2724 * ⌈log₂ n⌉`  (O(log n))
-  3. `network_size_le`: `size ≤ 1362 * n * ⌈log₂ n⌉`  (O(n log n)), from `size ≤ n/2 · depth`
+  2. `network_depth_le`: `depth ≤ 2095 * ⌈log₂ n⌉`  (O(log n))
+  3. `network_size_le`: `size ≤ 1048 * n * ⌈log₂ n⌉`  (O(n log n)), from `size ≤ n/2 · depth`
 -/
 
 public import AKS.Bags.Depth
@@ -45,8 +45,8 @@ theorem network_sorts (n : ℕ) : (network n).Sorts := by
 /-! **Depth** -/
 
 theorem network_depth_le (n : ℕ) :
-    (network n).depth ≤ 2724 * Nat.clog 2 n := by
-  set C := 2724
+    (network n).depth ≤ 2095 * Nat.clog 2 n := by
+  set C := 2095
   unfold network; split
   case isTrue h =>
     have hk : 10 ≤ Nat.clog 2 n :=
@@ -68,18 +68,18 @@ theorem network_depth_le (n : ℕ) :
 
 /-- `size ≤ n/2 · depth` with the depth bound. -/
 theorem network_size_le (n : ℕ) :
-    (network n).size ≤ 1362 * n * Nat.clog 2 n := by
+    (network n).size ≤ 1048 * n * Nat.clog 2 n := by
   have h1 := size_le_half_n_mul_depth (network n)
   have h2 := Nat.mul_le_mul_left n (network_depth_le n)
-  have : n * (2724 * Nat.clog 2 n) = 2 * (1362 * n * Nat.clog 2 n) := by ring
+  have : 2 * (1048 * n * Nat.clog 2 n) = n * (2095 * Nat.clog 2 n) + n * Nat.clog 2 n := by ring
   omega
 
 /-! **Existential version for `comparator` purposes** -/
 
 /-- A pure theorem (no defs) for use with https://github.com/leanprover/comparator -/
 theorem networks_exist (n : ℕ) : ∃ net : ComparatorNetwork n, net.Sorts ∧
-    net.depth ≤ 2724 * Nat.clog 2 n ∧
-    net.size ≤ 1362 * n * Nat.clog 2 n :=
+    net.depth ≤ 2095 * Nat.clog 2 n ∧
+    net.size ≤ 1048 * n * Nat.clog 2 n :=
   ⟨network n, network_sorts n, network_depth_le n, network_size_le n⟩
 
 end
