@@ -7,9 +7,9 @@ module
   rounds, run lengths `J ≤ 2^a` and `p + 1 ≤ 2^l` runs per block. `FitCfg.family` has depth
   `(a + l)(a + l + 1)/2 + T (l a + l (l + 1)/2)`, independent of `m`.
 
-  - For `m ≥ X₀ · h · 2^a` (`h = (p + 1)/2`) the column count is `q + 1`, where `q ≡ 1 (mod 4)`
+  - For `m ≥ X₀ · h · 2^a` (`h = (p + 1)/2`) the column count is `q + 1`, where `q ≡ 5 (mod 8)`
     is the least prime above `x = m / (h · 2^a)` with `64 q ≤ 65 x`, which exists by
-    `PrimeGap.exists_prime_one_mod_four_nat` (from GRH for large `x`). The run length is
+    `PrimeGap.exists_prime_five_mod_eight_nat` (from GRH for large `x`). The run length is
     `J = ⌈m / (h (q + 1))⌉ ∈ [Jlo, 2^a]`, and the window drops fewer than `h (q + 1)` wires on
     each side, so fewer than `h` pad rows.
   - Below that it is bitonic sort on fewer than `2^c` wires, of depth `c (c + 1) / 2`.
@@ -51,7 +51,7 @@ structure FitCfg where
   hp : p.Prime
   hp4 : p % 4 = 1
   hl : p + 1 ≤ 2 ^ l
-  hX₀ : 2483 ≤ X₀
+  hX₀ : 7362 ≤ X₀
   hpX : p < X₀
   hJlo : 0 < Jlo
   /-- The `65/64` prime gap keeps `J ≥ Jlo`. -/
@@ -89,18 +89,19 @@ variable {C}
 theorem le_div_colHalf {m : ℕ} (hm : C.X₀ * C.colHalf ≤ m) : C.X₀ ≤ m / C.colHalf :=
   (Nat.le_div_iff_mul_le C.colHalf_pos).mpr hm
 
-theorem le_div_colHalf' {m : ℕ} (hm : C.X₀ * C.colHalf ≤ m) : 2483 ≤ m / C.colHalf :=
+theorem le_div_colHalf' {m : ℕ} (hm : C.X₀ * C.colHalf ≤ m) : 7362 ≤ m / C.colHalf :=
   C.hX₀.trans (le_div_colHalf hm)
 
-/-- The column count minus one: the least prime `q ≡ 1 (mod 4)` above `m / colHalf` with
+/-- The column count minus one: the least prime `q ≡ 5 (mod 8)` above `m / colHalf` with
     `64 q ≤ 65 (m / colHalf)`. -/
 def fitQ (m : ℕ) (hm : C.X₀ * C.colHalf ≤ m) : ℕ :=
   PrimeGap.nextPrime (m / C.colHalf) (le_div_colHalf' hm)
 
 theorem fitQ_spec (m : ℕ) (hm : C.X₀ * C.colHalf ≤ m) :
     (fitQ m hm).Prime ∧ fitQ m hm % 4 = 1 ∧ m / C.colHalf < fitQ m hm ∧
-      64 * fitQ m hm ≤ 65 * (m / C.colHalf) :=
-  PrimeGap.nextPrime_spec _ _
+      64 * fitQ m hm ≤ 65 * (m / C.colHalf) := by
+  have h := PrimeGap.nextPrime_spec (m / C.colHalf) (le_div_colHalf' hm)
+  exact ⟨h.1, by unfold fitQ; omega, h.2.2⟩
 
 theorem fitQ_ne (m : ℕ) (hm : C.X₀ * C.colHalf ≤ m) : C.p ≠ fitQ m hm := by
   have h := (fitQ_spec m hm).2.2.1
@@ -274,8 +275,8 @@ def cfg800 : FitCfg where
   a := 13
   l := 7
   Jlo := 6000
-  X₀ := 2483
-  c := 32
+  X₀ := 7362
+  c := 33
   ε := 1 / 800
   hp := by norm_num
   hp4 := by norm_num
@@ -297,8 +298,8 @@ def cfg2025 : FitCfg where
   a := 14
   l := 9
   Jlo := 16000
-  X₀ := 2483
-  c := 35
+  X₀ := 7362
+  c := 36
   ε := 1 / 2025
   hp := by norm_num
   hp4 := by norm_num

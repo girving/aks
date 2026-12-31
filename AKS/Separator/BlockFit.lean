@@ -3,7 +3,7 @@ module
   # Block Separators Fitted to a Size
 
   `LPS.SepCfg`: a configuration of per-round LPS degrees. On `2 m` wires its network is
-  `LPS.sepNet` on `R = ⌈2m / (q + 1)⌉` rows, with `q` the next prime `1 (mod 4)` after `m / H`,
+  `LPS.sepNet` on `R = ⌈2m / (q + 1)⌉` rows, with `q` the next prime `5 (mod 8)` after `m / H`,
   cut down to `2 m` wires (`LPS.SepCfg.fitNet`).
 
   Key results:
@@ -46,7 +46,7 @@ structure SepCfg where
   hcb : 2 * (X₀ * H) ≤ 2 ^ cb
   hcD : cb * (cb + 1) / 2 ≤ c * (c + 1) / 2 +
     ∑ t ∈ range T, (l t * a t + l t * (l t + 1) / 2)
-  hX₀ : 2483 ≤ X₀
+  hX₀ : 7362 ≤ X₀
   hpX : ∀ t, P.p t < X₀
   hRlo0 : 0 < Rlo
   hRlo : Rlo * (65 * X₀ + 64) ≤ 128 * X₀ * H
@@ -90,14 +90,15 @@ variable {C}
 theorem le_div_H {m : ℕ} (hm : C.X₀ * C.H ≤ m) : C.X₀ ≤ m / C.H :=
   (Nat.le_div_iff_mul_le C.H_pos).mpr hm
 
-/-- The column count less one: the next prime `1 (mod 4)` after `m / H`. -/
+/-- The column count less one: the next prime `5 (mod 8)` after `m / H`. -/
 def fitQ (m : ℕ) (hm : C.X₀ * C.H ≤ m) : ℕ :=
   PrimeGap.nextPrime (m / C.H) (C.hX₀.trans (le_div_H hm))
 
 theorem fitQ_spec (m : ℕ) (hm : C.X₀ * C.H ≤ m) :
     (fitQ m hm).Prime ∧ fitQ m hm % 4 = 1 ∧ m / C.H < fitQ m hm ∧
-      64 * fitQ m hm ≤ 65 * (m / C.H) :=
-  PrimeGap.nextPrime_spec _ _
+      64 * fitQ m hm ≤ 65 * (m / C.H) := by
+  have h := PrimeGap.nextPrime_spec (m / C.H) (C.hX₀.trans (le_div_H hm))
+  exact ⟨h.1, by unfold fitQ; omega, h.2.2⟩
 
 theorem fitQ_ne (m : ℕ) (hm : C.X₀ * C.H ≤ m) (t : ℕ) : C.P.p t ≠ fitQ m hm := by
   have h := (fitQ_spec m hm).2.2.1

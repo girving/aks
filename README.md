@@ -165,12 +165,13 @@ level: `⌈(58/25) · 903⌉ = 2095`.
 The halver's depth is all Batcher sorting and merging inside blocks: the expander's edges cost
 nothing, and the block size depends on `ε`, not on `n`.
 
-The LPS graphs need a prime `q ≡ 1 (mod 4)` near every size. We get one within a factor
-of `65/64` from the Generalized Riemann Hypothesis, which has a formal Lean proof
+The LPS graphs need a prime `q ≡ 1 (mod 4)` near every size; we take `q ≡ 5 (mod 8)`, for
+which `±2^((q−1)/4)` are the square roots of `−1`, so the graphs are explicit. We get one within
+a factor of `65/64` from the Generalized Riemann Hypothesis, which has a formal Lean proof
 ([`riemann-hypothesis`](https://github.com/leanprover-community/riemann-hypothesis)),
 with explicit constants adapted from Banthia's
-[`grh-bridge-lean`](https://github.com/anotb/grh-bridge-lean), and 3,905 Lucas primality
-certificates below `2^96`.
+[`grh-bridge-lean`](https://github.com/anotb/grh-bridge-lean), and 3,699 chained Lucas
+primality certificates below `2^96`.
 
 ## Contributions welcome
 

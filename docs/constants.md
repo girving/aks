@@ -268,3 +268,11 @@ degree sequences it does not beat whole blocks at `c = 23` either.
 comparator on 0/1 values is a balancer, but balancing arbitrary 0/1 contents over `D` classes to
 within `±1` seems as hard as sorting; sorting rows of the run matrix (`l(l+1)/2`) leaves class
 imbalance up to the spread of the incoming runs, which is large in early rounds.
+
+## Primes `5 mod 8` (noted 31 December 2026)
+
+For the uniform network the column prime `q` is now `5 mod 8`, so `√−1 = ±2^((q−1)/4)` mod `q`.
+The `65/64` gap for `5 mod 8` holds from `7362` on (least threshold, `rust/prime-chain.rs`), so
+`X₀ = 7362` and small sizes are sorted on `2^36` wires (depth `666 ≤ 903`). The constant is
+unchanged: `rust/search-damped.rs 7362 23 4093:12:11 509:9:14 61:6:17 61:6:17` still gives
+`C = 2095` (the stored `Rlo = 7999517` still satisfies `hRlo`).
