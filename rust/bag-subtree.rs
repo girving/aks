@@ -38,6 +38,8 @@ fn main() {
     let (mut orc_ok, mut orc_bad) = (0usize, 0usize);
     // crude imbalance bound per (stage, level), and the worst ratios seen
     let mut crude_t: Vec<Vec<i64>> = Vec::new();
+    let mut len_t: Vec<Vec<i64>> = Vec::new();
+    let mut chain = vec![(0i64, 0i64, 0i64); 41];
     let (mut worst_d, mut worst_c, mut crude_bad) = (0.0f64, 0.0f64, 0usize);
     let (mut worst_c40, mut shown) = (0.0f64, 0usize);
     let (mut worst_delta, mut worst_scap) = (0.0f64, 0.0f64);
@@ -163,6 +165,7 @@ fn main() {
         {
             let tt = t;
             let mut cr = vec![0i64; k + 1];
+            let mut ln = vec![0i64; k + 1];
             for l in 1..=k {
                 if tt >= 2 && l >= 2 {
                     let hpp = h_t[tt - 2][l - 2];
@@ -171,6 +174,7 @@ fn main() {
                     let e = top_t[tt - 2][l] - f_t[tt - 2][l];
                     let add = delta.abs() + e.max(hpp % 2);
                     cr[l] = if h_t[tt - 1][l - 1] == 0 { 0 } else if hpp == 0 { add } else { crude_t[tt - 2][l - 1] + add };
+                    ln[l] = if h_t[tt - 1][l - 1] == 0 { 0 } else if hpp == 0 { 1 } else { len_t[tt - 2][l - 1] + 1 };
                 } else { cr[l] = 0; }
             }
             for l in 0..k {
@@ -178,6 +182,7 @@ fn main() {
                 for x in 0..(1usize << l) {
                     if regs[l][x].is_empty() || !kids[l][x] { continue; }
                     let d = cur_a[l][x] - cur_z[l][x] - (fl[l + 1] - topl[l + 1][2 * x]);
+                    { let key = fl[l + 1].min(40) as usize; let c = &mut chain[key]; c.0 = c.0.max(ln[l]); c.1 = c.1.max(cr[l]); c.2 += 1; }
                     { let fc = fl[l + 1]; let key = fc.min(40) as usize; if key < 41 { let e = &mut dby[key]; e.0 = e.0.max(d.abs()); e.1 += 1; } }
                     if room > 0 {
                         worst_d = worst_d.max(d.abs() as f64 / room as f64);
@@ -190,6 +195,7 @@ fn main() {
                 }
             }
             crude_t.push(cr);
+            len_t.push(ln);
         }
         // one-stage recurrence, with the parent's f, h from this split (fl, hl)
         if !prev_a.is_empty() {
@@ -240,4 +246,6 @@ fn main() {
     println!("  max |D| by f_c (0..40, count): {:?}", dby.iter().enumerate().filter(|(_, e)| e.1 > 0).map(|(i, e)| (i, e.0, e.1)).collect::<Vec<_>>());
     println!("  oracle: {orc_ok} wires placed right, {orc_bad} wrong");
     println!("  recurrence: {rec_ok} hold, {rec_bad} fail; parent clamp active {clamp_p}, child min active {clamp_c}");
+    println!("chain by f_c (max terms, max crude, bags):");
+    for (f, c) in chain.iter().enumerate() { if c.2 > 0 { println!("  f_c={f}{}: {} {} {}", if f == 40 { "+" } else { "" }, c.0, c.1, c.2); } }
 }

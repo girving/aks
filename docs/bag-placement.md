@@ -91,3 +91,21 @@ follow by counting. The conditions themselves are the mathematical content:
   Small bags (`f_c' < F₀`, so `cap_P < 4·F₀`) are left. There, `cap < 202` gives `f = 0` for the
   parent and grandparent, and the dynamics are plain halving with parity terms. They need an exact
   argument (`D = 0` was observed throughout). This is the remaining open part.
+
+  **Chain lengths** (`rust/bag-subtree.rs`, `k = 12, 16, 20`). For each bag with children,
+  the number of terms in the crude sum after resets, and the largest crude bound, by `f_c`:
+
+  | `f_c` | max terms | max crude bound | room `2f_c − 1` |
+  |---|---|---|---|
+  | 1–5 | ≤ 1 | 0 | ≥ 1 |
+  | 6–15 | ≤ 2 | 2 | ≥ 11 |
+  | 20–31 | ≤ 3 | 8 | ≥ 39 |
+  | ≥ 40 | ≤ 6 | 4157 (at `k = 20`) | ≥ 79, ratio ≤ 0.182 |
+
+  Reading: each term steps back one stage and up one level, where capacity, and so the fringe,
+  is smaller by `(182·35)/(625·4) ≈ 2.55`. So a chain of `j` terms needs `f_c ≳ 2.55^{j−1}`,
+  and with each step's term at most `0.89 f + 1` (bag size ≤ capacity, plus parity) the sum is at
+  most `0.89 · (2.55/1.55) f_c + j ≈ 1.46 f_c + log_{2.55} f_c + 1`. That fits in `2 f_c − 1`
+  once `f_c ≳ 10`. Below that the fringe floors dominate and the chains have at most 2 terms in
+  the data, so the remaining work is: (a) prove fringes shrink by a factor near 2.55 per chain
+  step, floors included; (b) handle `f_c < 10` with an exact small-case argument.
