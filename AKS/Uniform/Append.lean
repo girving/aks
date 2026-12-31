@@ -51,16 +51,16 @@ theorem map_range_update (s : Store) (k r v : ℕ) (hr : k ≤ r) :
 
 /-- Partner program of `N₁` then `N₂`, for `k` parameter registers followed by `w, τ`. -/
 def appendPartner (k : ℕ) (P₁ P₂ D₁ : Prog) : Prog :=
-  .seq (.call D₁ (List.range k) (k + 2))
+  .seq (.call D₁ (regs (List.range k)) (k + 2))
     (.ite (.lt (.reg (k + 1)) (.reg (k + 2)))
-      (.call P₁ (List.range (k + 2)) 0)
+      (.call P₁ (regs (List.range (k + 2))) 0)
       (.seq (.set (k + 1) (.sub (.reg (k + 1)) (.reg (k + 2))))
-        (.call P₂ (List.range (k + 2)) 0)))
+        (.call P₂ (regs (List.range (k + 2))) 0)))
 
 /-- Depth program of `N₁` then `N₂`. -/
 def appendDepth (k : ℕ) (D₁ D₂ : Prog) : Prog :=
-  .seq (.call D₁ (List.range k) k)
-    (.seq (.call D₂ (List.range k) (k + 1)) (.set 0 (.add (.reg k) (.reg (k + 1)))))
+  .seq (.call D₁ (regs (List.range k)) k)
+    (.seq (.call D₂ (regs (List.range k)) (k + 1)) (.set 0 (.add (.reg k) (.reg (k + 1)))))
 
 variable {ι : Type*} {wires : ι → ℕ} {N₁ N₂ : (i : ι) → Layered (wires i)} {enc : ι → List ℕ}
 
@@ -109,7 +109,7 @@ theorem appendPartner_eval (k : ℕ) (P₁ P₂ D₁ : Prog) (e : List ℕ) (he 
         simp [Store.ofList]
       · simp
   change ((appendPartner e.length P₁ P₂ D₁).run (Store.ofList (e ++ [w, τ]))).1 0 = _
-  simp only [appendPartner, Prog.run_seq, Prog.run_call, Prog.run_ite, Prog.run_set, h1,
+  simp only [appendPartner, Prog.run_seq, Prog.run_call, Prog.run_ite, Prog.run_set, regs_val, regs_cost, h1,
     Expr.val, Function.update_of_ne (show e.length + 1 ≠ e.length + 2 by omega), hτ,
     Function.update_self, hD]
   by_cases hlt : τ < D₁.eval e
@@ -128,7 +128,7 @@ theorem appendDepth_eval (k : ℕ) (D₁ D₂ : Prog) (e : List ℕ) (he : e.len
     rw [map_range_update _ _ _ _ le_rfl, h1]
   have hD : (D₁.run (Store.ofList e)).1 0 = D₁.eval e := rfl
   change ((appendDepth e.length D₁ D₂).run (Store.ofList e)).1 0 = _
-  simp only [appendDepth, Prog.run_seq, Prog.run_call, Prog.run_set, h1, hD, h2,
+  simp only [appendDepth, Prog.run_seq, Prog.run_call, Prog.run_set, regs_val, regs_cost, h1, hD, h2,
     Expr.val, Function.update_self, Function.update_of_ne (show e.length ≠ e.length + 1 by omega)]
   rfl
 
@@ -161,7 +161,7 @@ theorem appendPartner_cost_le (k : ℕ) (P₁ P₂ D₁ : Prog) (e : List ℕ) (
       · simp
   have hsub : (τ - D₁.eval e).size ≤ τ.size := Nat.size_le_size (Nat.sub_le _ _)
   change ((appendPartner e.length P₁ P₂ D₁).run (Store.ofList (e ++ [w, τ]))).2 ≤ _
-  simp only [appendPartner, Prog.run_seq, Prog.run_call, Prog.run_ite, Prog.run_set, h1,
+  simp only [appendPartner, Prog.run_seq, Prog.run_call, Prog.run_ite, Prog.run_set, regs_val, regs_cost, h1,
     Expr.val, Expr.cost, Expr.linCost, Function.update_of_ne (show e.length + 1 ≠ e.length + 2 by omega),
     hτ, Function.update_self, hD, hDc, List.length_range]
   by_cases hlt : τ < D₁.eval e
@@ -186,7 +186,7 @@ theorem appendDepth_cost_le (k : ℕ) (D₁ D₂ : Prog) (e : List ℕ) (he : e.
   have hE : (D₂.run (Store.ofList e)).1 0 = D₂.eval e := rfl
   have hEc : (D₂.run (Store.ofList e)).2 = D₂.cost e := rfl
   change ((appendDepth e.length D₁ D₂).run (Store.ofList e)).2 ≤ _
-  simp only [appendDepth, Prog.run_seq, Prog.run_call, Prog.run_set, h1, hD, hDc, h2, hE, hEc,
+  simp only [appendDepth, Prog.run_seq, Prog.run_call, Prog.run_set, regs_val, regs_cost, h1, hD, hDc, h2, hE, hEc,
     Expr.val, Expr.cost, Expr.linCost, Function.update_self,
     Function.update_of_ne (show e.length ≠ e.length + 1 by omega), List.length_range]
   omega
@@ -227,7 +227,7 @@ def Family.append (F₁ : Family wires N₁ enc) (F₂ : Family wires N₂ enc) 
   depth_eval i := by
     rw [appendDepth_eval _ _ _ _ (hk i), F₁.depth_eval, F₂.depth_eval]
     simp [Layered.append]
-  partner_cost i w τ hτ := by
+  partner_cost i w τ := by
     set b := (maxIn (wires i :: enc i ++ [w.val, τ])).size
     set D := max (max F₁.d F₂.d) 1
     set L₁ := (N₁ i).layers.length
@@ -249,13 +249,9 @@ def Family.append (F₁ : Family wires N₁ enc) (F₂ : Family wires N₂ enc) 
         F₁.c * (b + 1) ^ D + F₂.c * (b + 1) ^ D := by
       rw [F₁.depth_eval]
       split
-      · rename_i h
-        exact ((F₁.partner_cost i w τ h).trans
+      · exact ((F₁.partner_cost i w τ).trans
           (Nat.mul_le_mul_left _ (pow_mono le_rfl (by omega)))).trans (Nat.le_add_right _ _)
-      · rename_i h
-        have hτ' : τ - L₁ < (N₂ i).layers.length := by
-          simp only [Layered.append, List.length_append] at hτ; omega
-        exact ((F₂.partner_cost i w (τ - L₁) hτ').trans (Nat.mul_le_mul_left _
+      · exact ((F₂.partner_cost i w (τ - L₁)).trans (Nat.mul_le_mul_left _
           (pow_mono (Nat.size_le_size (maxIn_shift_le _ _ _ _ _ (Nat.sub_le _ _))) (by omega)))).trans
           (Nat.le_add_left _ _)
     have hc := appendPartner_cost_le k F₁.partnerProg F₂.partnerProg F₁.depthProg (enc i) (hk i) w τ

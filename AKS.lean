@@ -13,6 +13,12 @@ import AKS.Uniform.Prog
 import AKS.Uniform.Size
 import AKS.Uniform.Layered
 import AKS.Uniform.Append
+import AKS.Uniform.Exec
+import AKS.Uniform.Union
+import AKS.Uniform.Poly
+import AKS.Uniform.UnionProg
+import AKS.Uniform.UnionFamily
+import AKS.Uniform.UnionCost
 import AKS.Sort.Shrink
 import AKS.Sort.Perm
 import AKS.Sort.Displaced

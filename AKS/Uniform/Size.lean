@@ -35,6 +35,10 @@ theorem size_le_of_le {a b : ℕ} (h : a ≤ b) : a.size ≤ b.size := Nat.size_
 theorem size_le_one_of_le_one {a : ℕ} (h : a ≤ 1) : a.size ≤ 1 := by
   rw [Nat.size_le]; omega
 
+theorem le_sum_of_mem {x : ℕ} : ∀ {l : List ℕ}, x ∈ l → x ≤ l.sum
+  | _ :: _, List.Mem.head _ => by simp
+  | y :: _, List.Mem.tail _ h => by have := le_sum_of_mem h; simp only [List.sum_cons]; omega
+
 namespace Expr
 
 /-- An expression's value has bit length at most the store's plus the expression's cost. -/
@@ -114,14 +118,19 @@ theorem sizeOk : ∀ P : Prog, SizeOk P.run
     omega
   | call P args dst => fun s M hs i ↦ by
     simp only [run]
-    have hf : ∀ j, (Store.ofList (args.map s) j).size ≤ M := fun j ↦ by
+    set A := (args.map (·.cost s)).sum
+    have hf : ∀ j, (Store.ofList (args.map (·.val s)) j).size ≤ M + A := fun j ↦ by
       simp only [Store.ofList, List.getD_eq_getElem?_getD, List.getElem?_map]
       cases h : args[j]? with
       | none => simp
-      | some a => simpa using hs a
+      | some e =>
+        have he := Expr.size_val_le s M hs e
+        have hle : e.cost s ≤ A := le_sum_of_mem (List.mem_map.mpr ⟨e, List.mem_of_getElem? h, rfl⟩)
+        simp only [Option.map_some, Option.getD_some]
+        omega
     by_cases h : i = dst
     · subst h; rw [Function.update_self]
-      have := sizeOk P _ M hf 0
+      have := sizeOk P _ (M + A) hf 0
       omega
     · rw [Function.update_of_ne h]; have := hs i; omega
 

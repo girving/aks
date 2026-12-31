@@ -76,7 +76,7 @@ end Expr
 def Store.ofList (xs : List ℕ) : Store := fun i ↦ xs.getD i 0
 
 /-- Programs. `loop n body` evaluates `n` once and runs `body` that many times. `call P args dst`
-    runs the fixed program `P` on a fresh store holding the registers `args` and writes its
+    runs the fixed program `P` on a fresh store holding the values of `args` and writes its
     register `0` to `dst`; there is no recursion, so a program is a finite term. -/
 inductive Prog where
   | skip
@@ -84,7 +84,7 @@ inductive Prog where
   | seq (p q : Prog)
   | ite (c : Expr) (p q : Prog)
   | loop (n : Expr) (body : Prog)
-  | call (P : Prog) (args : List ℕ) (dst : ℕ)
+  | call (P : Prog) (args : List Expr) (dst : ℕ)
 
 namespace Prog
 
@@ -111,8 +111,8 @@ def run : Prog → Store → Store × ℕ
     let r := iter body.run (n.val s) s
     (r.1, r.2 + n.cost s + 1)
   | call P args dst, s =>
-    let r := P.run (Store.ofList (args.map s))
-    (Function.update s dst (r.1 0), r.2 + args.length + 1)
+    let r := P.run (Store.ofList (args.map (·.val s)))
+    (Function.update s dst (r.1 0), r.2 + (args.map (·.cost s)).sum + 1)
 
 /-- The output (register `0`) of `P` on inputs `xs`. -/
 def eval (P : Prog) (xs : List ℕ) : ℕ := (P.run (Store.ofList xs)).1 0
@@ -135,10 +135,16 @@ theorem run_loop (n : Expr) (body : Prog) (s : Store) :
     (loop n body).run s =
       ((iter body.run (n.val s) s).1, (iter body.run (n.val s) s).2 + n.cost s + 1) := rfl
 
-theorem run_call (P : Prog) (args : List ℕ) (dst : ℕ) (s : Store) :
+theorem run_call (P : Prog) (args : List Expr) (dst : ℕ) (s : Store) :
     (call P args dst).run s =
-      (Function.update s dst ((P.run (Store.ofList (args.map s))).1 0),
-        (P.run (Store.ofList (args.map s))).2 + args.length + 1) := rfl
+      (Function.update s dst ((P.run (Store.ofList (args.map (·.val s)))).1 0),
+        (P.run (Store.ofList (args.map (·.val s)))).2 + (args.map (·.cost s)).sum + 1) := rfl
+
+/-- `run_call` in terms of `eval` and `cost`. -/
+theorem run_call' (P : Prog) (args : List Expr) (dst : ℕ) (s : Store) :
+    (call P args dst).run s =
+      (Function.update s dst (P.eval (args.map (·.val s))),
+        P.cost (args.map (·.val s)) + (args.map (·.cost s)).sum + 1) := rfl
 
 /-- A loop whose body costs at most `c` per pass costs at most `k (c + 1)`. -/
 theorem iter_cost_le (body : Store → Store × ℕ) (c : ℕ) (hc : ∀ s, (body s).2 ≤ c) :
@@ -152,6 +158,20 @@ theorem iter_cost_le (body : Store → Store × ℕ) (c : ℕ) (hc : ∀ s, (bod
     omega
 
 end Prog
+
+/-- Registers as call arguments. -/
+def regs (l : List ℕ) : List Expr := l.map Expr.reg
+
+@[simp] theorem regs_val (l : List ℕ) (s : Store) : (regs l).map (·.val s) = l.map s := by
+  simp [regs, Expr.val]
+
+@[simp] theorem regs_cost (l : List ℕ) (s : Store) : ((regs l).map (·.cost s)).sum = l.length := by
+  unfold regs
+  induction l with
+  | nil => rfl
+  | cons x l ih =>
+    simp only [List.map_cons, List.sum_cons, List.length_cons] at ih ⊢
+    rw [ih, show Expr.cost s (Expr.reg x) = 1 from rfl, Nat.add_comm]
 
 /-! **Polylog cost** -/
 

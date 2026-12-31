@@ -113,7 +113,8 @@ def encodeWire : Option (Fin n) → ℕ
 /-- The layered networks `N i` on `wires i` wires, for parameters `i` encoded as `enc i`, form a
     uniform family: `partnerProg` computes partners and `depthProg` the number of layers, both
     in cost `c (b + 1)^d`, where `b` is the bit length of the largest of the wire count and the
-    program's inputs. -/
+    program's inputs. The partner bound holds at every layer, past the last one too, where the
+    partner is `none`: a union asks all its parts about the same layer. -/
 structure Family {ι : Type*} (wires : ι → ℕ) (N : (i : ι) → Layered (wires i))
     (enc : ι → List ℕ) where
   partnerProg : Prog
@@ -123,7 +124,7 @@ structure Family {ι : Type*} (wires : ι → ℕ) (N : (i : ι) → Layered (wi
   partner_eval : ∀ i (w : Fin (wires i)) τ,
     partnerProg.eval (enc i ++ [w.val, τ]) = encodeWire ((N i).partner τ w)
   depth_eval : ∀ i, depthProg.eval (enc i) = (N i).layers.length
-  partner_cost : ∀ i (w : Fin (wires i)) τ, τ < (N i).layers.length →
+  partner_cost : ∀ i (w : Fin (wires i)) τ,
     partnerProg.cost (enc i ++ [w.val, τ]) ≤ c * ((maxIn (wires i :: enc i ++ [w.val, τ])).size + 1) ^ d
   depth_cost : ∀ i, depthProg.cost (enc i) ≤ c * ((maxIn (wires i :: enc i)).size + 1) ^ d
 
