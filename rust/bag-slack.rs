@@ -18,8 +18,33 @@ num-traits = "0.2"
 #[path = "constants/bag.rs"] mod bag;
 #[path = "constants/sep.rs"] mod sep;
 
+/// `mu`: sizes proved `≤ μ·cap` for the best `μ ∈ (0, 1]`, which scales the size-derived terms
+/// of `hC4_eq1` (`ε/(2A)` and both `1/(8A³−2A)`); `μ (ν − 1/(2A) − 1/(2A−1)) ≥ 4γA`, and leaf
+/// children need `4 ≤ μ (ν − 1/(2A)) ν/γc`.
+fn nu_mu(a: f64, g: f64, e: f64) -> f64 {
+    let x = 2.0 * e * a;
+    if x * x >= 1.0 { return 2.0; }
+    let gc = g.max(1.0 / (a * a));
+    let p = 1.0 / (8.0 * a * a * a - 2.0 * a);
+    let mut best = 2.0f64;
+    for i in 1..=1000 {
+        let mu = i as f64 / 1000.0;
+        let mut v = 4.0 * g * a / mu + 0.5 / a + 1.0 / (2.0 * a - 1.0);
+        // leaf: μ ν² − μ ν/(2A) ≥ 4γc
+        let h = 0.25 / a;
+        v = v.max(h + (h * h + 4.0 * gc / mu).sqrt());
+        v = v.max(2.0 * a * e + 1.0 / a);
+        let eq1 = (2.0 * g * e * a + e * g / a + mu * e / (2.0 * a)
+            + 2.0 * g * e * a / (1.0 - x * x) + 2.0 * mu * p + g / a) / g;
+        v = v.max(eq1);
+        best = best.min(v);
+    }
+    best
+}
+
 /// `ν` bounds with optional drops: `drop` names a constraint or an `eq1:k` term.
 fn nu(a: f64, g: f64, e: f64, drop: &str) -> f64 {
+    if drop == "mu" { return nu_mu(a, g, e); }
     let x = 2.0 * e * a;
     if x * x >= 1.0 { return 2.0; }
     let terms = [2.0 * g * e * a, e * g / a, e / (2.0 * a), 2.0 * g * e * a / (1.0 - x * x),
@@ -118,7 +143,7 @@ fn joint(args: &[String]) {
     let base = run("");
     println!("S={s}: C≈{:.1} at G≈{:.0} ε={:.4e} A={:.3}", base.0, base.1, base.2, base.3);
     for d in ["hC3", "hC4_gt1", "hleaf", "hC4_eq1", "eq1:0", "eq1:1", "eq1:2", "eq1:3", "eq1:4", "eq1:5",
-              "odd:2", "odd:1", "odd:0.5", "odd:0.25", "odd:0"] {
+              "odd:2", "odd:1", "odd:0.5", "odd:0.25", "odd:0", "mu"] {
         let r = run(d);
         println!("  drop {d:8} C≈{:7.1} ({:+.1}%) G≈{:.0} A={:.2}", r.0, 100.0 * (r.0 / base.0 - 1.0), r.1, r.3);
     }

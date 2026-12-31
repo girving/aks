@@ -232,6 +232,17 @@ the 2 charged); the new `hC3` is still `≈ 0.02` above the simulated least `ν`
 `C = ⌈58 · 903/25⌉ = 2095` (float optimum ≈ 2094). Size constant `⌈2095/2⌉ = 1048`. Searching
 degree sequences again (`rust/search-multi.rs`) finds at best ≈ 2079, under 1% better.
 
+**After 2095, the `hC4_eq1` terms look tight** (`rust/bag-slack.rs`, removing one at a time:
+`γ/A` −11.5%, both parity terms −10.1%, `2γεA` and `2γεA/(1−(2εA)²)` −5.7% each, `ε/(2A)` −3.8%):
+- `γ/A`: only D-strangers above D's interval matter, but nothing bounds that side below all of
+  them; an adversary can put them all there.
+- The second `1/(8A³−2A)` is the half item when `d` is odd; odd `d` needs `cap ≥ 4A³ − A`
+  (the same conservation argument as for `hC3`), which is exactly what it charges.
+- Sizes decaying faster than strangers (`ν_s < ν`) does not work: fringes are `⌊γ cap⌋` with
+  the stranger capacity, so children's kicks would outgrow `cap_s`. Proving `bagCard ≤ μ cap`
+  instead (needs `μ(ν − 1/(2A) − 1/(2A−1)) ≥ 4γA`, scales the size-derived terms by `μ`) gains
+  nothing: the optimum stays at `μ = 1` (`bag-slack.rs` mode `mu`).
+
 **`γ/A` is a correction to the paper.** Seiferas bounds the C-natives sent to B by
 `(c − d/2)⁺` plus halving errors. With `s_high` strangers above D's interval, C-natives occupy
 ranks down to `d/2 − (c + s_high − d/2)`, so even a perfect separator sends `c + s_high − d/2`
