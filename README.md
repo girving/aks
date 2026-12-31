@@ -6,7 +6,7 @@ A formal verification of the Ajtai–Komlós–Szemerédi (1983) `O(n log n)` so
 construction in [Lean 4](https://lean-lang.org/) with
 [Mathlib](https://github.com/leanprover-community/mathlib4), using the Seiferas (2009)
 separator-based correctness proof and the Lubotzky–Phillips–Sarnak (1988) Ramanujan graphs.
-All code and proofs were written by Claude Code + Claude Opus 4.6, with extensive human
+All code and proofs were written by Claude Code + Claude Opus 4.6 and Opus 5.5, with extensive human
 hand-holding throughout.
 
 The toplevel results in [`AKS/Seiferas.lean`](AKS/Seiferas.lean) are:
@@ -30,7 +30,7 @@ theorem network_size_le (n : ℕ) :
 
 The size bound is `n/2` times the depth bound: each layer has at most `n/2` comparators.
 
-The sorting network is a computable `def`. Conditional on a Cramer-type conjecture and fast
+The sorting network is a computable `def`. Conditional on a Cramér-type conjecture and fast
 primality testing, the network is also uniform: a single polylog-time program takes `n`, a wire
 `w`, and a layer `t` to its comparator partner (`AKS/Uniform/`).
 
