@@ -157,7 +157,7 @@ One file per heavy input, and the only files that may import one (`scripts/sorry
 1. **`LPS.lean`** — `LPS.shell`, `LPS.matrix`, `LPS.card_shell`, `LPS.eigenvalue_le`: Lubotzky–Phillips–Sarnak (1988), Theorem 4.4, the `2√p` bound for the `(p+1)`-regular graph on the projective line over `ZMod q`
 2. **`GRH.lean`** — `GRH.LFunction_ne_zero`: the Generalized Riemann Hypothesis for Dirichlet characters
 
-`AKS.lean` does not import these yet: nothing uses them, and plain `lake build` would compile all of LPS. Build them with stamp.
+`AKS.lean` imports both transitively: `AKS/Graph/LPS.lean` imports `Deps/LPS`, and `PrimeGap/GapGRH.lean` imports `Deps/GRH` (via `Separator/BlockFit` → `Separator/BlockFamily` → `Bags/Params`). So plain `lake build` compiles all of LPS and GRH; build with stamp, which reuses the stored builds.
 
 **GitHub CI stubs them.** `scripts/ci-stub-deps` (refuses to run outside GitHub Actions) swaps in `ci/Deps/LPS.lean` and `ci/Deps/GRH.lean`, with the same definitions and one `sorry` each, drops the two packages from `lakefile.toml`/`lake-manifest.json`, and lets the comparator job permit `sorryAx` and judge `AKS.Seiferas`. The sorry gate runs on the real sources first. Keep the stubs' statements in step with the real files.
 
