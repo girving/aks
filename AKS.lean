@@ -21,6 +21,9 @@ import AKS.Uniform.UnionFamily
 import AKS.Uniform.UnionCost
 import AKS.Uniform.Restrict
 import AKS.Uniform.RestrictFamily
+import AKS.Uniform.Commute
+import AKS.Uniform.CommuteNet
+import AKS.Uniform.CommuteUnion
 import AKS.Sort.Shrink
 import AKS.Sort.Perm
 import AKS.Sort.Displaced
