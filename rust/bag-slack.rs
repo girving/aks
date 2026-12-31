@@ -32,8 +32,11 @@ fn nu(a: f64, g: f64, e: f64, drop: &str) -> f64 {
     match odd {
         Some(x) => v = v.max(4.0 * g * a + (0.5 + x) / a),
         None => {
-            if drop != "hC3" { v = v.max(4.0 * g * a + 2.5 / a); }
-            if drop != "hleaf" { v = v.max(4.5 / a); }
+            if drop != "hC3" { v = v.max(4.0 * g * a + 0.5 / a + 1.0 / (2.0 * a - 1.0)); }
+            if drop != "hleaf" {
+                let c = 4.0 * g.max(1.0 / (a * a)); let h = 0.25 / a;
+                v = v.max(h + (h * h + c).sqrt());
+            }
         }
     }
     if drop != "hC4_gt1" { v = v.max(2.0 * a * e + 1.0 / a); }

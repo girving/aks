@@ -70,15 +70,17 @@ and is used as a finish-up step after bag-tree sorting.
 
 The depth bound is `(network n).depth ≤ C · ⌈log₂ n⌉` where C is a computable constant:
 
-1. **6 March 2026**: C ≈ 1.41 × 10⁶⁴ (initial proof, unoptimised MGG path)
-2. **30 December 2026**: C = 72039 (LPS Ramanujan graphs and block halvers)
-3. **30 December 2026**: C = 26730 (Seiferas parameters retuned with the halvers)
-4. **31 December 2026**: C = 24057 (separators with disjoint prefix and suffix halvers)
-5. **31 December 2026**: C = 21425 (parameters retuned for the new separator)
-6. **31 December 2026**: C = 3460 (separators made directly from one LPS block network)
-7. **31 December 2026**: C = 3055 (damped rounding in the separator's mixing argument)
-8. **31 December 2026**: C = 2724 (a different LPS degree in each merge round)
-9. **31 December 2026**: C = 2095 (odd bag counts charged against the items above them)
+| # | Date | C | Change |
+|---|---|---|---|
+| 1 | 6 March 2026 | ≈ 1.41 × 10⁶⁴ | Initial proof, unoptimised MGG path |
+| 2 | 30 December 2026 | 72039 | LPS Ramanujan graphs and block halvers |
+| 3 |  | 26730 | Seiferas parameters retuned with the halvers |
+| 4 | 31 December 2026 | 24057 | Separators with disjoint prefix and suffix halvers |
+| 5 |  | 21425 | Parameters retuned for the new separator |
+| 6 |  | 3460 | Separators made directly from one LPS block network |
+| 7 |  | 3055 | Damped rounding in the separator's mixing argument |
+| 8 |  | 2724 | A different LPS degree in each merge round |
+| 9 |  | 2095 | Odd bag counts charged against the items above them |
 
 The first constant came from **repeated graph squaring**: the MGG expander has spectral
 gap ≤ 5√2/8 ≈ 0.884, too weak for direct use as a halver, so we squared it 6 times,
