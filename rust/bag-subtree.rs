@@ -40,6 +40,7 @@ fn main() {
     let mut crude_t: Vec<Vec<i64>> = Vec::new();
     let mut len_t: Vec<Vec<i64>> = Vec::new();
     let mut chain = vec![(0i64, 0i64, 0i64); 41];
+    let mut addby = vec![(0i64, 0i64, 0i64); 41];
     let (mut worst_d, mut worst_c, mut crude_bad) = (0.0f64, 0.0f64, 0usize);
     let (mut worst_c40, mut shown) = (0.0f64, 0usize);
     let (mut worst_delta, mut worst_scap) = (0.0f64, 0.0f64);
@@ -173,6 +174,7 @@ fn main() {
                     if fl.get(l + 1).copied().unwrap_or(0) >= 20 && hpp > 0 { let r = delta.abs() as f64 / fl[l + 1] as f64; if r > worst_delta { worst_delta = r; } }
                     let e = top_t[tt - 2][l] - f_t[tt - 2][l];
                     let add = delta.abs() + e.max(hpp % 2);
+                    if h_t[tt - 1][l - 1] > 0 { let key = fl.get(l + 1).copied().unwrap_or(0).min(40) as usize; let a = &mut addby[key]; a.0 = a.0.max(add); a.1 = a.1.max(e.max(hpp % 2)); a.2 += 1; }
                     cr[l] = if h_t[tt - 1][l - 1] == 0 { 0 } else if hpp == 0 { add } else { crude_t[tt - 2][l - 1] + add };
                     ln[l] = if h_t[tt - 1][l - 1] == 0 { 0 } else if hpp == 0 { 1 } else { len_t[tt - 2][l - 1] + 1 };
                 } else { cr[l] = 0; }
@@ -239,6 +241,20 @@ fn main() {
         prev_a = cur_a; prev_m = cur_m; prev_z = cur_z; pkids = kids;
         if gc * cap(t, k - 2) < 1.0 || t > 400 { break; }
     }
+    {
+        // final placement: per-level sizes, and whether the level-(k−3) subtrees tile [0, 2^k) in order
+        let sizes: Vec<usize> = (0..=k).map(|l| regs[l][0].len()).collect();
+        let l3 = k - 3;
+        let mut sub: Vec<Vec<u32>> = vec![Vec::new(); 1 << l3];
+        for l in l3..=k { for x in 0..(1usize << l) { sub[x >> (l - l3)].extend(regs[l][x].iter().copied()); } }
+        let nn = sub[0].len();
+        let mut tile = true;
+        for (x, s) in sub.iter_mut().enumerate() {
+            s.sort_unstable();
+            if s.len() != nn || s.iter().enumerate().any(|(i, &w)| w as usize != x * nn + i) { tile = false; }
+        }
+        println!("final sizes by level {sizes:?}; level-(k-3) subtrees tile [0, 2^k) by length {nn}: {tile}");
+    }
     println!("k={k} stages={t}: non-contiguous subtrees {noncontig}, left/right order violations {order_bad}, odd bags {odd}");
     println!("  min margins / bag size: parent below {:.4} above {:.4}; child low {:.4} high {:.4}", marg[0], marg[1], marg[2], marg[3]);
     println!("  imbalance: max |D|/(2f_c−1) {worst_d:.3}, max crude/(2f_c−1) {worst_c:.3} ({worst_c40:.3} when 2f_c−1 ≥ 40), crude bound broken {crude_bad}");
@@ -248,4 +264,6 @@ fn main() {
     println!("  recurrence: {rec_ok} hold, {rec_bad} fail; parent clamp active {clamp_p}, child min active {clamp_c}");
     println!("chain by f_c (max terms, max crude, bags):");
     for (f, c) in chain.iter().enumerate() { if c.2 > 0 { println!("  f_c={f}{}: {} {} {}", if f == 40 { "+" } else { "" }, c.0, c.1, c.2); } }
+    println!("step term by f_c (max add, max parity part, steps):");
+    for (f, c) in addby.iter().enumerate() { if c.2 > 0 { println!("  f_c={f}{}: {} {} {}", if f == 40 { "+" } else { "" }, c.0, c.1, c.2); } }
 }

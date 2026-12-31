@@ -49,63 +49,48 @@ rank `r`, descend left with `S += a`, own register of rank `r − L`, descend ri
 `S += a + L + M`, or own register of rank `r − 2L`. A bag whose children's subtrees are empty owns
 everything in its interval. Cost: `O(log² n)` arithmetic steps on `O(log² n)`-bit numbers, so polylog.
 
-## What a proof needs
+## The no-clamp proof (formalized)
 
-Induction on the stage, carrying facts 2 and 3 and the no-clamp conditions in 4. Given the conditions at
-stage `t − 1`, the split of each bag moves whole sub-intervals, so 2, 3 and the recurrence at stage `t`
-follow by counting. The conditions themselves are the mathematical content:
+`AKS/Bags/PlaceNoClamp.lean`, `PlaceInv.noClamp`, for parameters with `PlaceOK`
+(`3γA² ≥ 1`, `2γνA³ ≥ 1`, `νA ≥ 1`, `A ≥ 2ν`; `seiferasParams` has `0.38·3`, `0.97·2`, `2.55`,
+`8.75 ≥ 0.58`); spec form `Uniform.BagPlace.noClamp_spec`. The chained imbalance bounds sketched in
+earlier versions of these notes are not needed: induction on the stage, at one bag at a time.
 
-- **Child side** (`f ≤ A`, `top ≤ Z`): `A_B ≥ f` of `B`'s children one stage earlier, and fringes grow by
-  the factor `A/ν ≈ 30` per level down and stage back, so this needs only crude bounds (plus care for
-  tiny and odd bags).
-- **Parent side** (`A ≤ ⌊s/2⌋`, `Z ≤ ⌈s/2⌉`). Write `D` for the imbalance (piece below minus piece
-  above) of the piece a bag receives from its parent. The parent-side conditions are
-  `−(2 f_c + par) ≤ D ≤ 2 top_c − par`, where `f_c`, `top_c` are the children's fringes and `par` is the
-  piece size's parity, so `|D| ≤ 2 f_c − 1` suffices. Counting exactly, with `δ = ⌈h_P/2⌉ − f_B`:
-  - `D' = D + δ − (top_c − f_c)` for the left child;
-  - `D' = D − δ − (top_c − f_c) + par` for the right child;
-  - `D = 0` at the root's children and below any empty bag.
-  So `|D|` is at most the sum over the bag's nonempty ancestors of `|δ| + 1`.
+- **Where conditions are needed.** Level `k` is always empty after stage 0 (level `k − 1` has
+  fringe `s/2` and sends everything up), and level `l + 1` has the wrong parity, so an active bag
+  with nonempty child subtrees has `l + 3 ≤ k`: its old children `C` (level `l + 1`) and the bag
+  itself have interior fringes. The leaf cases disappear.
+- **Step.** Bag `B` at stage `t + 1` holds `a + b = h_P` registers of its parent's piece (`a`
+  below its old subtree) and `f_C + top_C` from each old child, so `s_B = h_P + 2(f_C + top_C)`,
+  `A_B = a + f_C`, `M_B = top_C + f_C`, `Z_B = b + top_C`. No clamping at `P` (the induction
+  hypothesis) is exactly `0 ≤ a ≤ h_P`. The conditions at `B` then follow from
+  `f_B ≤ f_C` (strictly unless both are `0`) and `⌈h_P/2⌉ ≤ f_C`.
+- **Sizes.** `f_C ≥ 2 f_B` since `cap(C) = (A/ν)·cap(B)`. And `s_P ≤ cap(P)`
+  (`bagCard_le_capacity`) with `f_C = ⌊γA²·cap(P)⌋` and `3γA² ≥ 1` give `s_P ≤ 3 f_C + 2`, so
+  `h_P ≤ 2 f_C` once `f_C ≥ 1`.
+- **The one exact case:** `f_C = 0` and `h_P = 1`. Then `γ·cap(C) < 1`, so `P`'s own old
+  children have fringe `0` (`νA ≥ 1`) and its parent holds at most one register (`2γνA³ ≥ 1`),
+  so passes down nothing: `P` owns nothing below its left child's subtree and its two registers
+  are its old children's top fringes. Both of `P`'s pieces lie above, `a = 0`, and the conditions
+  hold. (This case never occurs for `k ≤ 23`, but the proof needs it.)
 
-  Measured for `k ≤ 20`: the true `|D|` uses at most 18% of the room `2 f_c − 1`. The crude ancestor
-  sum uses at most 30% of the room whenever the room is at least 40. It exceeds the room only for tiny
-  bags (room 1 to 20, sizes about 4), where the `+1` rounding terms dominate even though `D = 0` there.
+`rust/bag-noclamp.rs` checks every step of this on the tables for `k ≤ 23`.
 
-  For the proof, take the inductive bound `|D| ≤ β·f_c` for bags whose `f_c` is at least some `F₀`.
-  In units of the parent's capacity `cap_P = cap(t − 2, l − 2)`:
-  - `f_c' = γ·ν²A³·cap_P ≈ 0.281·cap_P`;
-  - `|δ| ≤ cap_P/4 ≈ 0.89·f_c'`, using only `s ≤ cap` (`bagCard_le_capacity`);
-  - the previous bound is `β·f_c` one level up, which is `β·f_c'/(ν·A) ≈ β·f_c'/2.55`.
+Correction to the earlier imbalance recurrence: for the right child it is
+`D' = D − δ − (top_c − f_c) + 2·par`, with `δ = ⌈h/2⌉ − f` (e.g. `h = 1`, all else `0`).
 
-  So `|D'| ≤ (β/2.55 + 0.89)·f_c' + O(1)`, which closes for `1.45 < β < 2` once `f_c'` is large
-  enough to absorb the `+1` and floor terms. For example, `β = 1.7` needs roughly `f_c' ≥ 15`. So the
-  crude per-step bound is enough after all, as long as it is used inductively rather than summed with
-  the `+1`s.
+## The counting induction (formalized)
 
-  **Resets.** `D` restarts at 0 below any ancestor that passes down an empty piece. So the sum only
-  runs back to the nearest ancestor with `h = 0`, and the `+1` can be the exact parity term
-  `max(top_c − f_c, h_P mod 2)`. With those two changes, the crude bound held for every bag for
-  `k ≤ 20`, small bags included, using at most 18% of the room `2 f_c − 1`. So the small case reduces
-  to showing that pieces empty out (`h = 0`) high enough up the tree when the fringe is small.
-
-  Small bags (`f_c' < F₀`, so `cap_P < 4·F₀`) are left. There, `cap < 202` gives `f = 0` for the
-  parent and grandparent, and the dynamics are plain halving with parity terms. They need an exact
-  argument (`D = 0` was observed throughout). This is the remaining open part.
-
-  **Chain lengths** (`rust/bag-subtree.rs`, `k = 12, 16, 20`). For each bag with children,
-  the number of terms in the crude sum after resets, and the largest crude bound, by `f_c`:
-
-  | `f_c` | max terms | max crude bound | room `2f_c − 1` |
-  |---|---|---|---|
-  | 1–5 | ≤ 1 | 0 | ≥ 1 |
-  | 6–15 | ≤ 2 | 2 | ≥ 11 |
-  | 20–31 | ≤ 3 | 8 | ≥ 39 |
-  | ≥ 40 | ≤ 6 | 4157 (at `k = 20`) | ≥ 79, ratio ≤ 0.182 |
-
-  Reading: each term steps back one stage and up one level, where capacity, and so the fringe,
-  is smaller by `(182·35)/(625·4) ≈ 2.55`. So a chain of `j` terms needs `f_c ≳ 2.55^{j−1}`,
-  and with each step's term at most `0.89 f + 1` (bag size ≤ capacity, plus parity) the sum is at
-  most `0.89 · (2.55/1.55) f_c + j ≈ 1.46 f_c + log_{2.55} f_c + 1`. That fits in `2 f_c − 1`
-  once `f_c ≳ 10`. Below that the fringe floors dominate and the chains have at most 2 terms in
-  the data, so the remaining work is: (a) prove fringes shrink by a factor near 2.55 per chain
-  step, floors included; (b) handle `f_c < 10` with an exact small-case argument.
+`Uniform.BagPlace.placeCorrect` (`AKS/Uniform/BagPlaceCorrect.lean`), for `PlaceOK p`, `k ≥ 10`,
+`t ≤ numStages`. Invariant (`Inv p k t S`, `BagPlaceInv.lean`): every subtree is the interval
+`[S b, S b + N(t, l))`, the left child's starting `a` above `S b` and the right child's `a + N(t, l + 1) + m`
+above, with `a`, `m` the descent's own counts (`0` for an empty bag). So a bag's own registers are the
+interval minus two holes, and `split` hands out rank ranges of that set (`AKS/Bags/SplitRank.lean`).
+One stage (`BagPlaceStep*.lean`): a subtree becomes the old one minus the bag's own fringe plus its
+parent's piece (`AKS/Bags/SubtreeStage.lean`); levels alternate, so either the bag is active (it loses its
+two fringes: new start `S + f`) or its parent is (it gains a piece: new start `S_P + f_P`, plus `h_P + N`
+for a right child). The new starts satisfy the recurrence for `A`, `M` at `t + 1` by the no-clamp facts; in
+the degenerate cases (an empty bag at an active level with nonempty child subtrees) the no-clamp facts force
+`f = A = M = 0`, so nothing special is needed. Checked first in Rust (`rust/bag-substart.rs`: subtree intervals and the start formula
+against a simulation, `k = 4 … 13`, no mismatch). After `numStages` stages, levels above
+`k − 3` are empty, so the level-`(k − 3)` subtrees are the blocks of 8 (`finishTiles`, `BagPlaceTiles.lean`).

@@ -6,8 +6,10 @@ module
   the least prime `p ≡ 5 (mod 8)` with `n < p` and `64 p ≤ 65 n`. Computing it at polylog cost
   needs two inputs we do not formalize, kept apart:
 
-  - `PrimalityProg`: a primality test at polylog cost. True (Agrawal, Kayal, Saxena, *PRIMES is
-    in P* (2004)), so it may be discharged later.
+  - `PrimalityProg`: a primality test at polylog cost. The uniformity results assume this whole
+    structure. It is true (Agrawal, Kayal, Saxena, *PRIMES is in P* (2004)): `aksPrimality`
+    (`AKSTop.lean`) builds one from `AKSCore`, the paper's main theorem (Section 4), which is
+    not formalized.
   - `SmallGaps C e`: a gap bound, purely number-theoretic: above every `n ≥ 7362` there is a
     prime `≡ 5 (mod 8)` within `C b^e`, `b` the bit length of `n`. `CramerFiveMod8` is
     `SmallGaps 4 2`: Cramér's conjecture for the class `5 mod 8`. Unproved (GRH gives gaps of

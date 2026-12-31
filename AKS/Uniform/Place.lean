@@ -168,7 +168,7 @@ theorem invFind_eq_some {g : Fin m → Fin n} (hg : Function.Injective g) {r : F
     have e : g w = r := by simpa using List.find?_some hw
     rw [hw, hg (e.trans h.symm)]
 
-theorem Layer.mem_comparators_iff {L : Layer n} {c : Comparator n} :
+theorem Layer.mem_comparators_iff_partner {L : Layer n} {c : Comparator n} :
     c ∈ L.comparators ↔ L.partner c.i = some c.j := by
   refine ⟨fun h ↦ ?_, fun h ↦ L.mem_comparators h c.h⟩
   unfold Layer.comparators at h
@@ -205,7 +205,7 @@ theorem parallel_filterMap_placeBy {g : Fin m → Fin n} (hg : Function.Injectiv
     IsParallelLayer (cs.filterMap (Comparator.placeBy g)) :=
   hp.filterMap _ fun _ _ h _ hd _ hd' ↦ placeBy_disjoint hg hd hd' h
 
-theorem Comparator.ext' {c d : Comparator n} (hi : c.i = d.i) (hj : c.j = d.j) : c = d := by
+theorem Comparator.ext_ij {c d : Comparator n} (hi : c.i = d.i) (hj : c.j = d.j) : c = d := by
   cases c; cases d; simp only at hi hj; subst hi hj; rfl
 
 /-- A placed layer is its untangled comparators, up to order. -/
@@ -217,23 +217,23 @@ theorem Layer.place_equiv (L : Layer m) {g : Fin m → Fin n} (hg : Function.Inj
   refine CEquiv.of_perm ((List.perm_ext_iff_of_nodup ?_ ?_).mpr fun d ↦ ?_) np
   · exact np.imp fun h e ↦ by subst e; exact h (Or.inl rfl)
   · exact nq.imp fun h e ↦ by subst e; exact h (Or.inl rfl)
-  rw [Layer.mem_comparators_iff, List.mem_filterMap]
+  rw [Layer.mem_comparators_iff_partner, List.mem_filterMap]
   constructor
   · intro h
     obtain ⟨u, hu, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨v, hv, e⟩ := Option.map_eq_some_iff.mp h
     have eu := (invFind_eq_some hg).mp hu
     rcases lt_or_gt_of_ne (fun h : u = v ↦ L.irrefl u (h ▸ hv)) with uv | vu
-    · refine ⟨⟨u, v, uv⟩, Layer.mem_comparators_iff.mpr hv, ?_⟩
+    · refine ⟨⟨u, v, uv⟩, Layer.mem_comparators_iff_partner.mpr hv, ?_⟩
       have lt : g u < g v := by rw [eu, e]; exact d.h
       simp only [Comparator.placeBy, lt, ↓reduceDIte, Option.some.injEq]
-      exact Comparator.ext' eu e
-    · refine ⟨⟨v, u, vu⟩, Layer.mem_comparators_iff.mpr (L.symm _ _ hv), ?_⟩
+      exact Comparator.ext_ij eu e
+    · refine ⟨⟨v, u, vu⟩, Layer.mem_comparators_iff_partner.mpr (L.symm _ _ hv), ?_⟩
       have lt : g u < g v := by rw [eu, e]; exact d.h
       simp only [Comparator.placeBy, not_lt.mpr lt.le, lt, ↓reduceDIte, Option.some.injEq]
-      exact Comparator.ext' eu e
+      exact Comparator.ext_ij eu e
   · rintro ⟨c, hc, hd⟩
-    have hp := Layer.mem_comparators_iff.mp hc
+    have hp := Layer.mem_comparators_iff_partner.mp hc
     unfold Comparator.placeBy at hd
     split_ifs at hd <;> simp only [Option.some.injEq] at hd <;> subst hd
     · simp only [Layer.place_partner, hp, Option.map_some]

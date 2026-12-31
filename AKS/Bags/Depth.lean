@@ -421,30 +421,17 @@ theorem finishAt_depth_le (p : Params) (k : ℕ) :
 
 /-! **Main Depth Theorem** -/
 
-/-- **O(log n) depth of the Seiferas sorting network.**
-
-    `(seiferasNetwork p k).depth ≤ p.depth * k`
-
-    where `n = 2^k`, so `k = log₂ n` and the depth is O(log n).
-
-    Proof: stages + finish via `depth_append`; at most `⌈sa k / sb⌉ − 2` stages of depth `S`
-    (`numStages_add_two_le_ceil`), and `6 ≤ S` absorbs the finish step and the rounding. -/
-theorem seiferasNetwork_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (hS : 6 ≤ stageDepth p) :
-    (seiferasNetwork p k).depth ≤ p.depth * k := by
+/-- At most `⌈sa k / sb⌉ − 2` stages of depth `S` (`numStages_add_two_le_ceil`), and `6 ≤ S`
+    absorbs the finish step and the rounding: `numStages · S + 6 ≤ p.depth · k`. -/
+theorem numStages_mul_add_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (hS : 6 ≤ stageDepth p) :
+    numStages p k * stageDepth p + 6 ≤ p.depth * k := by
   set T := numStages p k
   set S := stageDepth p
-  have h_decomp :=
-    depth_append (stages p k T).net (finishAt p (stages p k T).value).net
-  have h_stages := stages_depth_le p k hk T le_rfl
-  have h_finish := finishAt_depth_le p k
   have hT := numStages_add_two_le_ceil p k (by omega)
   have ⟨_, hc⟩ := p.stagesCeil_spec k
   have hb := p.hsb
   -- `sb · depth ≥ sa · S`
   have hD : p.sa * S ≤ p.sb * p.depth := le_mul_ceilDiv _ _ hb
-  have hdepth : (seiferasNetwork p k).depth ≤ T * S + 6 :=
-    h_decomp.trans (Nat.add_le_add h_stages h_finish)
-  refine hdepth.trans ?_
   -- `sb (T S + 6) ≤ sb (C − 2) S + 6 sb ≤ (sa k − sb − 1) S + 6 sb ≤ sa k S ≤ sb · depth · k`
   have key : p.sb * (T * S + 6) ≤ p.sb * (p.depth * k) := by
     set C := p.stagesCeil k
@@ -459,6 +446,22 @@ theorem seiferasNetwork_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (hS : 6 
       omega
     nlinarith
   exact Nat.le_of_mul_le_mul_left key hb
+
+/-- **O(log n) depth of the Seiferas sorting network.**
+
+    `(seiferasNetwork p k).depth ≤ p.depth * k`
+
+    where `n = 2^k`, so `k = log₂ n` and the depth is O(log n).
+
+    Proof: stages + finish via `depth_append`, then `numStages_mul_add_le`. -/
+theorem seiferasNetwork_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (hS : 6 ≤ stageDepth p) :
+    (seiferasNetwork p k).depth ≤ p.depth * k := by
+  set T := numStages p k
+  have h_decomp :=
+    depth_append (stages p k T).net (finishAt p (stages p k T).value).net
+  have h_stages := stages_depth_le p k hk T le_rfl
+  have h_finish := finishAt_depth_le p k
+  exact (h_decomp.trans (Nat.add_le_add h_stages h_finish)).trans (numStages_mul_add_le p k hk hS)
 
 /-! **Concrete Depth Bound** -/
 

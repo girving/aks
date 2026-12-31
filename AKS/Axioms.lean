@@ -6,6 +6,7 @@
 -/
 
 import AKS.Seiferas
+import AKS.Uniform.Top
 
 /-- info: 'network' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms network
@@ -15,3 +16,15 @@ import AKS.Seiferas
 #guard_msgs in #print axioms network_depth_le
 /-- info: 'network_size_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms network_size_le
+
+/-! **Uniformity** (`AKS/Uniform/Top.lean`): the assumptions `PrimalityProg` and `CramerFiveMod8`
+are hypotheses of the statements, not axioms. -/
+
+/-- info: 'Uniform.topFamily' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Uniform.topFamily
+/-- info: 'Uniform.topLayered_equiv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Uniform.topLayered_equiv
+/-- info: 'Uniform.topLayered_length_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Uniform.topLayered_length_le
+/-- info: 'network_isUniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms network_isUniform

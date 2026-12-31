@@ -359,7 +359,7 @@ const PROOF_DATA = {
     { id: "seiferasNetwork", file: "AKS/Bags/Network.lean", line: 485, status: "proved", kind: "def", milestone: true,
       sig: "seiferasNetwork (p : Params) (k : ℕ) : ComparatorNetwork (2 ^ k)",
       desc: "Seiferas sorting network at power-of-2 sizes. Runs stages + finishAt to sort bags." },
-    { id: "seiferasNetwork_depth_le", file: "AKS/Bags/Depth.lean", line: 432, status: "proved", kind: "theorem",
+    { id: "seiferasNetwork_depth_le", file: "AKS/Bags/Depth.lean", line: 457, status: "proved", kind: "theorem",
       sig: "seiferasNetwork_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) :\n  (seiferasNetwork p k).depth ≤ p.depth * k",
       desc: "Depth bound: O(log n) with constant p.depth." },
     { id: "seiferasNetwork_sorts", file: "AKS/Bags/Sorts.lean", line: 838, status: "proved", kind: "theorem",
@@ -386,6 +386,9 @@ const PROOF_DATA = {
     { id: "network_size_le", file: "AKS/Seiferas.lean", line: 70, status: "proved", kind: "theorem",
       sig: "network_size_le (n : ℕ) :\n  2 * (network n).size ≤ n * (seiferasParams.depth * Nat.clog 2 n)",
       desc: "Size bound: O(n log n) derived from depth bound via size_le_half_n_mul_depth." },
+    { id: "network_isUniform", file: "AKS/Uniform/Top.lean", line: 99, status: "proved", kind: "theorem", milestone: true,
+      sig: "network_isUniform (pr : PrimalityProg) (hg : CramerFiveMod8) :\n  Uniform.IsUniform network (fun n ↦ 2095 * Nat.clog 2 n)",
+      desc: "Uniformity: network n is, up to swapping comparators on disjoint wires, a layered network of at most 2095 ⌈log₂ n⌉ layers (the depth bound; no padding waste) whose partners one fixed program computes from [n, w, τ] at cost polylog in n and τ (and the number of layers from [n]). Assumes a polylog primality test (true by Agrawal–Kayal–Saxena 2004; AKSCore not formalized) and CramerFiveMod8 (checked to 10^12)." },
 
     // ── Separator/Defs.lean (Paterson/Seiferas path, parallel to Tree/) ──
     { id: "SepInitial", file: "AKS/Separator/Defs.lean", line: 33, status: "definition", kind: "def",
@@ -673,6 +676,7 @@ const PROOF_DATA = {
     ["network", "network_depth_le"],
     ["network", "network_size_le"],
     ["network", "network_sorts"],
+    ["network", "network_isUniform"],
     ["network_depth_le", "network_size_le"],
     ["parent_stranger_eq1_le", "stranger_bound_succ"],
     ["parent_stranger_j2_le", "stranger_bound_succ"],
@@ -757,7 +761,8 @@ const PROOF_DATA = {
     { id: "AKS/Bags/Strange.lean", label: "Bags/Strange.lean", color: "#1a1e24" },
     { id: "AKS/Bags/Sorts.lean", label: "Bags/Sorts.lean", color: "#1a1e24" },
     { id: "AKS/Bags/Depth.lean", label: "Bags/Depth.lean", color: "#1a1e24" },
-    { id: "AKS/Seiferas.lean", label: "Seiferas.lean", color: "#1a1e24" }
+    { id: "AKS/Seiferas.lean", label: "Seiferas.lean", color: "#1a1e24" },
+    { id: "AKS/Uniform/Top.lean", label: "Uniform/Top.lean", color: "#1a1e24" }
   ]
 };
 // ═══════════════════════════════════════════════════════
