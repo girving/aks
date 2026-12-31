@@ -128,9 +128,10 @@ def bitonicFamily :
 
 theorem bitonic_le_wires (n : ℕ) : n ≤ 2 ^ Nat.clog 2 n := Nat.le_pow_clog (by norm_num) n
 
-theorem bitonic_size_wires (n : ℕ) : (2 ^ Nat.clog 2 n).size ≤ n.size + 1 := by
+theorem bitonic_size_wires (n : ℕ) : (2 ^ Nat.clog 2 n).size ≤ (maxIn (n :: [n])).size + 1 := by
   rw [Nat.size_pow, clog_two_eq_size]
   have := Nat.size_le_size (Nat.sub_le n 1)
+  have : n.size ≤ (maxIn (n :: [n])).size := size_le_maxIn (by simp)
   omega
 
 -- Closed-term extraction crashes the compiler here (unknown join point).

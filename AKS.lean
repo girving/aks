@@ -45,6 +45,8 @@ import AKS.Uniform.RunsCost2
 import AKS.Uniform.RunsCost3
 import AKS.Uniform.RunsCost4
 import AKS.Uniform.RunsFamily
+import AKS.Uniform.Extend
+import AKS.Uniform.SorterFamily
 import AKS.Sort.Shrink
 import AKS.Sort.Perm
 import AKS.Sort.Displaced
