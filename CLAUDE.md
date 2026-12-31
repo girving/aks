@@ -14,7 +14,7 @@ The key papers are checked into the repo:
 - **`docs/aks.pdf`** — Ajtai, Komlós, Szemerédi (1983): the sorting network construction
 - **`docs/rvw.pdf`** — Reingold, Vadhan, Wigderson (2002): the zig-zag product and spectral analysis
 - **`docs/paterson.pdf`** — Paterson (1990): simplified AKS with (λ,ε)-separators, depth < 6100 log n
-- **`docs/seiferas.pdf`** — Seiferas (2009): further simplified, single potential function, depth ≤ ~49 log n
+- **`docs/seiferas.pdf`** — Seiferas (2009): further simplified, single potential function
 
 **Always consult these PDFs first** when checking theorem statements, proof strategies, or definitions. Read the relevant section of the paper before doing web searches — the papers are the ground truth and web sources frequently get details wrong.
 
