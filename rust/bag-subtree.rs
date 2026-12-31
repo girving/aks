@@ -168,7 +168,9 @@ fn main() {
                     let hpp = h_t[tt - 2][l - 2];
                     let delta = (hpp + 1) / 2 - f_t[tt - 1][l - 1];
                     if fl.get(l + 1).copied().unwrap_or(0) >= 20 && hpp > 0 { let r = delta.abs() as f64 / fl[l + 1] as f64; if r > worst_delta { worst_delta = r; } }
-                    cr[l] = (if tt >= 2 { crude_t[tt - 2][l - 1] } else { 0 }) + delta.abs() + 1;
+                    let e = top_t[tt - 2][l] - f_t[tt - 2][l];
+                    let add = delta.abs() + e.max(hpp % 2);
+                    cr[l] = if h_t[tt - 1][l - 1] == 0 { 0 } else if hpp == 0 { add } else { crude_t[tt - 2][l - 1] + add };
                 } else { cr[l] = 0; }
             }
             for l in 0..k {

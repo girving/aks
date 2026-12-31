@@ -82,6 +82,12 @@ follow by counting. The conditions themselves are the mathematical content:
   crude per-step bound is enough after all, as long as it is used inductively rather than summed with
   the `+1`s.
 
+  **Resets.** `D` restarts at 0 below any ancestor that passes down an empty piece. So the sum only
+  runs back to the nearest ancestor with `h = 0`, and the `+1` can be the exact parity term
+  `max(top_c − f_c, h_P mod 2)`. With those two changes, the crude bound held for every bag for
+  `k ≤ 20`, small bags included, using at most 18% of the room `2 f_c − 1`. So the small case reduces
+  to showing that pieces empty out (`h = 0`) high enough up the tree when the fringe is small.
+
   Small bags (`f_c' < F₀`, so `cap_P < 4·F₀`) are left. There, `cap < 202` gives `f = 0` for the
   parent and grandparent, and the dynamics are plain halving with parity terms. They need an exact
   argument (`D = 0` was observed throughout). This is the remaining open part.
