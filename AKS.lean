@@ -48,6 +48,8 @@ import AKS.Uniform.RunsFamily
 import AKS.Uniform.Extend
 import AKS.Uniform.SorterFamily
 import AKS.Uniform.LPSPort
+import AKS.Uniform.Window
+import AKS.Uniform.WindowFamily
 import AKS.Sort.Shrink
 import AKS.Sort.Perm
 import AKS.Sort.Displaced
