@@ -19,6 +19,8 @@ import AKS.Uniform.Poly
 import AKS.Uniform.UnionProg
 import AKS.Uniform.UnionFamily
 import AKS.Uniform.UnionCost
+import AKS.Uniform.Restrict
+import AKS.Uniform.RestrictFamily
 import AKS.Sort.Shrink
 import AKS.Sort.Perm
 import AKS.Sort.Displaced

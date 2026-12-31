@@ -77,6 +77,10 @@ theorem size_val_le (s : Store) (M : ℕ) (hs : ∀ i, (s i).size ≤ M) :
     simp only [val, cost, linCost]
     have := size_le_one_of_le_one (show (if a.val s = b.val s then 1 else 0) ≤ 1 by split <;> omega)
     omega
+  | size a => by
+    simp only [val, cost]
+    have : ((a.val s).size).size ≤ (a.val s).size := Nat.size_le.2 Nat.lt_two_pow_self
+    omega
 
 end Expr
 

@@ -195,7 +195,7 @@ All definitions validated by Rust simulation (`rust/test-bags.rs`).
 
 ### `AKS/Uniform/` — Uniformity: Partners by a Polylog-Cost Program
 Toward showing the network is explicit and uniform: one fixed program computes, from `n`, a wire and a layer, that wire's partner, at cost polylog in `n`. Each component gets its own `Family` so components can be swapped independently.
-1. **`Prog.lean`** — `Expr`, `Prog` (assignment, sequencing, conditionals, loops with counts evaluated once, calls of fixed subprograms on a fresh store), `Prog.run` with bit cost (`+ - < =` cost operand bit lengths, `* / %` their product), `CostLe`.
+1. **`Prog.lean`** — `Expr`, `Prog` (assignment, sequencing, conditionals, loops with counts evaluated once, calls of fixed subprograms on a fresh store), `Prog.run` with bit cost (`+ - < =` and bit length `size` cost operand bit lengths, `* / %` their product; `size` lets a loop run `log x` times), `CostLe`.
 2. **`Size.lean`** — `Prog.size_eval_le`: every computed value's bit length is at most the inputs' plus the cost, so composite cost proofs bound intermediate values by costs.
 3. **`Layered.lean`** — `Layer` (a symmetric partner function), `Layered` with `depth_le` (depth ≤ number of layers, via `depth_le_of_decomposition`), and `Family wires N enc`: partner and depth programs with explicit constants `c (b + 1)^d`.
 4. **`Append.lean`** — `Family.append`: sequential composition.
@@ -203,8 +203,9 @@ Toward showing the network is explicit and uniform: one fixed program computes, 
 6. **`Union.lean`** — `Parts`: disjoint order-embedded parts with a `locate` function; `Parts.union` runs a layered network on every part at once, and `union_exec_eq` equals the `scatterEmbed` flatMap. Covers block rounds and bags.
 7. **`Poly.lean`** — `PolyLe x b c d := x ≤ c (b + 1)^d` and its algebra.
 8. **`UnionProg.lean`**, **`UnionFamily.lean`**, **`UnionCost.lean`** — `unionPartner`, the union's partner program; `UnionSpec` (parts plus programs for part, position, parameters, embedding, depth); `UnionSpec.family`: a union of instances of a uniform family is a uniform family, with explicit constants `unionC`, `unionD`.
+9. **`Restrict.lean`**, **`RestrictFamily.lean`** — `Layered.restrict` cuts a network down to its first `n` wires, with `Layered.net_restrict : (L.restrict n h).net = L.net.restrictWires n h` exactly; `Family.restrict` cuts down a uniform family (given a program for `n` and `wires` at most one bit longer than `n`).
 Families' cost bounds hold at every layer, past the last one too, since a union asks all parts about the same layer.
-Plan: an `Expr.size` (bit length) operation, so loops can run `log x` times; the cut-down combinator; then the leaf networks, separators (conditional on a next-prime program; primes `q ≡ 5 mod 8` so `√−1 = ±2^((q−1)/4)`), and the bag tree (each bag's registers are ≤ 3 intervals whose offsets are additive in the bits of the bag index; `rust/bag-regs.rs`).
+Plan: the leaf networks, separators (conditional on a next-prime program; primes `q ≡ 5 mod 8` so `√−1 = ±2^((q−1)/4)`), and the bag tree (each bag's registers are ≤ 3 intervals whose offsets are additive in the bits of the bag index; `rust/bag-regs.rs`).
 
 ### Data flow
 ```

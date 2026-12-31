@@ -26,7 +26,9 @@ namespace Uniform
 /-- A register file: every register holds a natural number, `0` unless written. -/
 abbrev Store := ℕ → ℕ
 
-/-- Arithmetic expressions over registers. Comparisons return `1` for true, `0` for false. -/
+/-- Arithmetic expressions over registers. Comparisons return `1` for true, `0` for false.
+    `size a` is the bit length of `a`, so a loop can run `log x` times: from `+ - * / % < =`
+    alone, a fixed program cannot compute `⌊log₂ x⌋` cheaply. -/
 inductive Expr where
   | reg (i : ℕ)
   | lit (c : ℕ)
@@ -37,6 +39,7 @@ inductive Expr where
   | mod (a b : Expr)
   | lt (a b : Expr)
   | eq (a b : Expr)
+  | size (a : Expr)
 
 namespace Expr
 
@@ -51,6 +54,7 @@ def val (s : Store) : Expr → ℕ
   | mod a b => a.val s % b.val s
   | lt a b => if a.val s < b.val s then 1 else 0
   | eq a b => if a.val s = b.val s then 1 else 0
+  | size a => (a.val s).size
 
 /-- Cost of a linear operation on `x` and `y`: their bit lengths, plus one. -/
 def linCost (x y : ℕ) : ℕ := x.size + y.size + 1
@@ -69,6 +73,7 @@ def cost (s : Store) : Expr → ℕ
   | mod a b => a.cost s + b.cost s + mulCost (a.val s) (b.val s)
   | lt a b => a.cost s + b.cost s + linCost (a.val s) (b.val s)
   | eq a b => a.cost s + b.cost s + linCost (a.val s) (b.val s)
+  | size a => a.cost s + (a.val s).size + 1
 
 end Expr
 
