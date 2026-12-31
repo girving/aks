@@ -56,6 +56,14 @@ import AKS.Uniform.NextPrimeCost
 import AKS.Uniform.TrialDivision
 import AKS.Uniform.Window
 import AKS.Uniform.WindowFamily
+import AKS.Uniform.BagRow
+import AKS.Uniform.BagTables
+import AKS.Uniform.BagStages
+import AKS.Uniform.BagCard
+import AKS.Uniform.BagTablesCost
+import AKS.Uniform.BagStagesCost
+import AKS.Uniform.BagCardCost
+import AKS.Uniform.BagCardCost2
 import AKS.Sort.Shrink
 import AKS.Sort.Perm
 import AKS.Sort.Displaced
