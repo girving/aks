@@ -4,6 +4,10 @@
 edition = "2024"
 [profile.dev]
 opt-level = 3
+[dependencies]
+num-rational = "0.4"
+num-bigint = "0.4"
+num-traits = "0.2"
 ---
 //! Exact parameters for the LPS block separator with per-round degrees (`LPS.SepCfg`,
 //! `AKS/Separator/BlockFamily.lean`) at one configuration: first sort on `2^c` wires, round `t`
@@ -14,73 +18,13 @@ opt-level = 3
 //! (divided by `γ' = γ (1 − 1/Rlo)`) with the best `κ`; the best `A`; stages per level
 //! `ln(2A)/ln(1/ν)` with `ν` the least value the bag-tree constraints allow. Then rational
 //! candidates (ε on a `10⁻⁷` grid, κ and `ν` on `10⁻⁴`, `A` on `1/16`, `p₀ = 1/(G m)`) checked in
-//! floating point with a margin; Lean checks them exactly.
+//! floating point, then confirmed in exact rationals (`rust/constants/`) before Lean checks them.
 //! Usage: `rust/search-damped.rs X₀ c p:l:a ...`, e.g. `4094 23 4093:12:11 509:9:14 61:6:17 61:6:17`.
 
-fn nu_f(a: f64, g: f64, e: f64) -> f64 {
-    let x = 2.0 * e * a;
-    if x * x >= 1.0 { return 2.0; }
-    (4.0 * g * a + 2.5 / a)
-        .max(2.0 * a * e + 1.0 / a)
-        .max(4.5 / a)
-        .max((2.0 * g * e * a + e * g / a + e / (2.0 * a) + 2.0 * g * e * a / (1.0 - x * x)
-            + 2.0 / (8.0 * a * a * a - 2.0 * a) + g / a) / g)
-}
-
-fn stages(a: f64, g: f64, e: f64) -> f64 {
-    let nu = nu_f(a, g, e);
-    if nu < 1.0 { (2.0 * a).ln() / (1.0 / nu).ln() } else { f64::INFINITY }
-}
-
-fn amin(g: f64, e: f64) -> f64 {
-    let (mut lo, mut hi) = (3.0f64, 100.0f64);
-    for _ in 0..80 {
-        let m1 = lo + (hi - lo) * 0.381966;
-        let m2 = lo + (hi - lo) * 0.618034;
-        if stages(m1, g, e) <= stages(m2, g, e) { hi = m2 } else { lo = m1 }
-    }
-    (lo + hi) / 2.0
-}
-
-struct Cfg { p: Vec<f64>, rlo: f64 }
-
-impl Cfg {
-    fn t(&self) -> usize { self.p.len() }
-    fn b(&self) -> f64 { self.p.iter().map(|&p| 4.0 * p / (p + 1.0).powi(2)).product() }
-    fn beta(&self, t: usize) -> f64 { 2.0 * self.p[t].sqrt() / (self.p[t] + 1.0) }
-    fn dl(&self, t: usize) -> f64 { (self.p[t] + 2.0) / (2.0 * self.rlo) }
-    fn delta(&self) -> f64 { (0..self.t()).map(|t| self.dl(t)).sum() }
-    fn dlast(&self) -> f64 { self.dl(self.t() - 1) }
-    fn sg(&self) -> f64 { 2.0 / self.rlo }
-    fn q(&self, bu: &[f64]) -> f64 {
-        let t = self.t();
-        (0..t - 1).map(|k| self.dl(k) * (k + 1..t).map(|s| bu[s]).product::<f64>()).sum()
-    }
-    fn eps_min(&self, g: f64, bu: &[f64]) -> f64 {
-        let gp = g * (1.0 - 1.0 / self.rlo);
-        let a = (self.q(bu) / gp.sqrt() + (self.b() * (1.0 - gp)).sqrt()).powi(2);
-        let l = 4.0 * (self.sg() + self.dlast());
-        (l + (l * l + 16.0 * gp * a).sqrt()) / (8.0 * gp)
-    }
-    /// Every rational condition of `SepCfg`, with slack `m` on each side.
-    fn ok(&self, e: f64, g: f64, k: f64, p0: f64, bu: &[f64], m: f64) -> bool {
-        let b = self.b();
-        let gp = g * (1.0 - 1.0 / self.rlo);
-        let (sg, dt, dl) = (self.sg(), self.delta(), self.dlast());
-        let q = self.q(bu);
-        let le = |x: f64, y: f64| x * (1.0 + m) <= y * (1.0 - m);
-        (0..self.t()).all(|t| 4.0 * self.p[t] * (1.0 + m) <= bu[t] * bu[t] * (self.p[t] + 1.0).powi(2))
-            && p0 <= gp * (1.0 - m)
-            && gp - sg - dt > 0.0
-            && le(b, 4.0 * e * (gp - sg - dt))
-            && le(b * (1.0 - p0) + 4.0 * e * e * p0, 4.0 * e * (gp - sg - dt - p0 + 2.0 * e * p0))
-            && le((1.0 + 1.0 / k) * q * q + (1.0 + k) * b * p0 * (1.0 - p0),
-                4.0 * e * p0 * (gp - sg - dl - p0) + 4.0 * e * e * p0 * p0)
-            && le((1.0 + 1.0 / k) * q * q / gp + (1.0 + k) * b * (1.0 - gp) + 4.0 * e * (sg + dl),
-                4.0 * e * e * gp)
-            && le((1.0 + k) * b, 4.0 * e * (1.0 - e))
-    }
-}
+#[path = "constants/bag.rs"] mod bag;
+#[path = "constants/sep.rs"] mod sep;
+use bag::{best_a, nu_min, q, stages};
+use sep::Sep;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -98,7 +42,7 @@ fn main() {
     let mut cb = 0u64;
     while (1u64 << cb) < 2 * x0 * h { cb += 1; }
     for &(p, l, _) in &rounds { assert!(p + 1 <= 1 << l && p < x0, "bad round {p}"); }
-    let cfg = Cfg { p: rounds.iter().map(|r| r.0 as f64).collect(), rlo: rlo as f64 };
+    let cfg = Sep { p: rounds.iter().map(|r| r.0 as f64).collect(), rlo: rlo as f64 };
     let beta: Vec<f64> = (0..cfg.t()).map(|t| cfg.beta(t)).collect();
     let bu: Vec<f64> = beta.iter().map(|b| ((b * 1e7).ceil() + 1.0) / 1e7).collect();
     let mut best = (f64::INFINITY, 0u64, 0.0, 0.0);
@@ -106,7 +50,7 @@ fn main() {
         let g = 1.0 / gi as f64;
         let e = cfg.eps_min(g, &beta) * 1.000001;
         if e > 0.5 { continue; }
-        let am = amin(g, e);
+        let am = best_a(g, e);
         let st = stages(am, g, e);
         if st < best.0 { best = (st, gi, e, am); }
     }
@@ -124,29 +68,43 @@ fn main() {
             let e = (e0 * (1.0 + i as f64 * 1e-5) * 1e7).ceil() / 1e7;
             for m in [2u64, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 128] {
                 let p0 = 1.0 / (gi * m) as f64;
-                if cfg.ok(e, g, k, p0, &bu, 1e-9) { chosen = Some((e, m)); break 'outer; }
+                if cfg.ok(e, g, k, p0, &bu, 1e-12) { chosen = Some((e, m)); break 'outer; }
             }
         }
         let Some((e, m)) = chosen else { continue };
-        let a16 = (amin(g, e) * 16.0).round() as i64;
+        let a16 = (best_a(g, e) * 16.0).round() as i64;
         for ai in a16 - 24..=a16 + 24 {
             let af = ai as f64 / 16.0;
-            let nu = ((nu_f(af, g, e) * (1.0 + 1e-9)) * 1e4).ceil() / 1e4;
+            let nu = ((nu_min(af, g, e) * (1.0 + 1e-9)) * 1e4).ceil() / 1e4;
             if nu >= 1.0 || 4.5 > nu * af { continue; }
             let lr = (2.0 * af).ln() / (1.0 / nu).ln();
-            let mut br = (u64::MAX, 1u64);
-            for bb in 1..=400u64 {
-                let aa = (lr * bb as f64 * (1.0 + 1e-12)).ceil() as u64;
-                if (aa as f64) * (br.1 as f64) < (br.0 as f64) * (bb as f64) { br = (aa, bb); }
-            }
-            let cc = ((br.0 as f64 / br.1 as f64) * s as f64 - 1e-9).ceil() as u64;
-            out.push((cc, gi, e, k, m, ai, nu, br));
+            out.push((lr * s as f64, gi, e, k, m, ai, nu));
         }
     }
-    out.sort_by(|x, y| x.0.cmp(&y.0).then(x.7.1.cmp(&y.7.1)));
+    out.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap());
+    let ps: Vec<u64> = rounds.iter().map(|r| r.0).collect();
+    let mut conf = Vec::new();
+    for &(_, gi, e, k, m, ai, nu) in out.iter().take(60) {
+        let eq = q((e * 1e7).round() as i64, 10_000_000);
+        let gq = q(1, gi as i64);
+        let kq = q((k * 1e4).round() as i64, 10_000);
+        let p0q = q(1, (gi * m) as i64);
+        let buq: Vec<_> = bu.iter().map(|b| q((b * 1e7).round() as i64, 10_000_000)).collect();
+        let aq = q(ai, 16);
+        let nuq = q((nu * 1e4).round() as i64, 10_000);
+        let bad_s = sep::check_exact(&ps, rlo, &eq, &gq, &kq, &p0q, &buq);
+        let bad_b = bag::check_exact(&gq, &eq, &nuq, &aq);
+        if !bad_s.is_empty() || !bad_b.is_empty() {
+            eprintln!("G={gi} A={ai}/16 fails exactly: {bad_s:?} {bad_b:?}");
+            continue;
+        }
+        let br = bag::ratio_exact(&nuq, &aq, 400);
+        conf.push(((br.0 * s + br.1 - 1) / br.1, gi, e, k, m, ai, nu, br));
+    }
+    conf.sort_by(|x, y| x.0.cmp(&y.0).then(x.7.1.cmp(&y.7.1)));
     println!("βu = {:?}", bu);
-    for x in out.iter().take(8) {
-        println!("C={} G={} ε={:.7} κ={:.4} p₀=1/({}·{}) A={}/16 ν={:.4} ratio={}/{}",
+    for x in conf.iter().take(8) {
+        println!("C={} (exact) G={} ε={:.7} κ={:.4} p₀=1/({}·{}) A={}/16 ν={:.4} ratio={}/{}",
                  x.0, x.1, x.2, x.3, x.1, x.4, x.5, x.6, x.7.0, x.7.1);
     }
 }

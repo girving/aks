@@ -4,6 +4,10 @@
 edition = "2024"
 [profile.dev]
 opt-level = 3
+[dependencies]
+num-rational = "0.4"
+num-bigint = "0.4"
+num-traits = "0.2"
 ---
 //! Block separators whose LPS degree changes from round to round, on `R` rows (any integer, not
 //! a multiple of the degrees). Round `t` has degree `D_t = p_t + 1 ≤ 2^l_t` and runs of length
@@ -13,9 +17,10 @@ opt-level = 3
 //!
 //! Damped condition at `Rlo`: `γ' = γ (1 - 1/Rlo)`, `σ = 2/Rlo`, `δ_t = (D_t + 1)/(2 Rlo)`,
 //! `B = Π β_t²`, `Q = Σ_{t < T-1} δ_t Π_{s > t} β_s`, least `ε` from `quad1` with the best `κ`.
-//! Usage: `rust/search-multi.rs [max_depth] [max_rounds]`.
+//! Usage: `rust/search-multi.rs [max_depth] [max_rounds]` (defaults `1000 4`: 5 s; more rounds or depth
+//! grow the enumeration quickly).
 
-const X0: f64 = 2483.0;
+const X0: f64 = 4094.0;
 
 fn is_prime(n: u64) -> bool {
     if n < 2 { return false; }
@@ -30,30 +35,8 @@ fn prime_for(l: u32) -> u64 {
     p
 }
 
-fn nu_f(a: f64, g: f64, e: f64) -> f64 {
-    let x = 2.0 * e * a;
-    if x * x >= 1.0 { return 2.0; }
-    (4.0 * g * a + 2.5 / a)
-        .max(2.0 * a * e + 1.0 / a)
-        .max(4.5 / a)
-        .max((2.0 * g * e * a + e * g / a + e / (2.0 * a) + 2.0 * g * e * a / (1.0 - x * x)
-            + 2.0 / (8.0 * a * a * a - 2.0 * a) + g / a) / g)
-}
-
-fn stages(a: f64, g: f64, e: f64) -> f64 {
-    let nu = nu_f(a, g, e);
-    if nu < 1.0 { (2.0 * a).ln() / (1.0 / nu).ln() } else { f64::INFINITY }
-}
-
-fn amin(g: f64, e: f64) -> f64 {
-    let (mut lo, mut hi) = (3.0f64, 100.0f64);
-    for _ in 0..60 {
-        let m1 = lo + (hi - lo) * 0.381966;
-        let m2 = lo + (hi - lo) * 0.618034;
-        if stages(m1, g, e) <= stages(m2, g, e) { hi = m2 } else { lo = m1 }
-    }
-    (lo + hi) / 2.0
-}
+#[path = "constants/bag.rs"] mod bag;
+use bag::{best_a as amin, stages};
 
 const NG: usize = 400;
 const NE: usize = 900;
@@ -102,8 +85,8 @@ fn best_stages(tab: &Table, ps: &[u64], rlo: f64) -> (f64, f64, f64) {
 
 fn main() {
     let args: Vec<u32> = std::env::args().skip(1).map(|s| s.parse().unwrap()).collect();
-    let md = *args.first().unwrap_or(&1100);
-    let mt = *args.get(1).unwrap_or(&6) as usize;
+    let md = *args.first().unwrap_or(&1000);
+    let mt = *args.get(1).unwrap_or(&4) as usize;
     let primes: Vec<u64> = (0..=30).map(|l| if l >= 3 { prime_for(l) } else { 0 }).collect();
     let t0 = std::time::Instant::now();
     let tab = Table::new();

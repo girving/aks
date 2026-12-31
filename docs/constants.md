@@ -1,7 +1,11 @@
 # Depth Constant: Notes and Routes
 
 Working notes on lowering the depth constant `C` in `depth ≤ C · ⌈log₂ n⌉`
-(and the matching size constant). Search scripts live in `scripts/constants/`.
+(and the matching size constant). Searches are in Rust: `rust/search-multi.rs` (LPS degree
+sequences), `rust/search-damped.rs` (exact parameters, confirmed in rationals), with the
+bag-tree and separator constraints shared in `rust/constants/`. Sections below that cite
+`scripts/constants/*.py` describe earlier models; those Python scripts were removed on
+31 December 2026 and remain in git history.
 
 ## Model
 
@@ -182,7 +186,7 @@ Fitting: `q` the next prime `1 (mod 4)` after `m / H`, `R = ⌈2m/(q+1)⌉ ≤ 2
 once at `Rlo` and `γmin (1 − 1/Rlo)` and holds at every larger `R` and threshold
 (`SepCond.toDamped`).
 
-Search: `rust/search-multi.rs` over first-sort widths `c` and degree sequences (58 s), best
+Search: `rust/search-multi.rs` over first-sort widths `c` and degree sequences (`rust/search-multi.rs 1000 4`, 5 s, on a coarse `γ, ε` grid), best
 `c = 23`, primes `4093, 509, 61, 61`, `l = 12, 9, 6, 6`, `a = c − l`, depth `903`. Exact
 parameters: `rust/search-damped.rs 4094 23 4093:12:11 509:9:14 61:6:17 61:6:17` (0.5 s):
 `H = 4063232, Rlo = 7999517, X₀ = 4094` (above every round prime), small sizes sorted on
