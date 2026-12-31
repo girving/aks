@@ -39,7 +39,8 @@ theorem blockNet_isEpsilonHalver (hp : p.Prime) (hp4 : p % 4 = 1) [Fact q.Prime]
     (hm : MergesRows merger (rowPerm p.succ_pos (portPerm hp hp4 hpq))) {ε : ℚ} (hε : 0 < ε)
     (hε2 : ε ≤ 1 / 2) (T : ℕ)
     (hT : (4 * p / (p + 1) ^ 2) ^ T + 4 * ε * T * p / ((p + 1) * J) ≤ 4 * ε ^ 2) :
-    IsEpsilonHalver (blockNet sorter merger (rowPerm p.succ_pos (portPerm hp hp4 hpq)) T) ε := by
+    IsEpsilonHalver (blockNet sorter (fun _ ↦ merger)
+      (fun _ ↦ rowPerm p.succ_pos (portPerm hp hp4 hpq)) T) ε := by
   refine _root_.blockNet_isEpsilonHalver (graph hp hp4 hpq) p.succ_pos hJ (portPerm hp hp4 hpq)
     (fun _ _ ↦ rfl) hs hm (spectralGap_graph_le hp hp4 hq4 hpq) (by exact_mod_cast hε)
     (by simpa using (Rat.cast_le (K := ℝ)).mpr hε2) T ?_ (h := (p + 1) / 2 * J) ?_
@@ -51,27 +52,31 @@ theorem blockNet_isEpsilonHalver (hp : p.Prime) (hp4 : p % 4 = 1) [Fact q.Prime]
     congr 1
     omega
 
+theorem rows_le {J a l : ℕ} (hl : p + 1 ≤ 2^l) (ha : J ≤ 2^a) : (p + 1) * J ≤ 2^(a + l) :=
+  (Nat.mul_le_mul hl ha).trans_eq (by rw [pow_add, Nat.mul_comm])
+
 /-- The block halver on an LPS graph, on `(p + 1) * J * (q + 1)` wires, with `T` mergers. The
     powers `2^l` and `2^a` bound the degree `p + 1` and the run length `J`. -/
 def halver (hp : p.Prime) (hp4 : p % 4 = 1) [Fact q.Prime] (hpq : p ≠ q) (J a l T : ℕ)
     (hl : p + 1 ≤ 2^l) (ha : J ≤ 2^a) : ComparatorNetwork ((p + 1) * J * (q + 1)) :=
-  blockNet (blockSorter (p + 1) J a l hl ha) (runMerger (p + 1) J a l)
-    (rowPerm p.succ_pos (portPerm hp hp4 hpq)) T
+  blockNet (blockSorter ((p + 1) * J) (a + l) (rows_le hl ha))
+    (fun _ ↦ runMerger (p + 1) ((p + 1) * J) a l)
+    (fun _ ↦ rowPerm p.succ_pos (portPerm hp hp4 hpq)) T
 
 theorem halver_depth_le (hp : p.Prime) (hp4 : p % 4 = 1) [Fact q.Prime] (hpq : p ≠ q)
     (J a l T : ℕ) (hl : p + 1 ≤ 2^l) (ha : J ≤ 2^a) :
     (halver hp hp4 hpq J a l T hl ha).depth ≤
       (a + l) * (a + l + 1) / 2 + T * (l * a + l * (l + 1) / 2) :=
-  (blockNet_depth_le _ _ _ T).trans (Nat.add_le_add (blockSorter_depth_le hl ha)
-    (Nat.mul_le_mul_left T (runMerger_depth_le _ J a l)))
+  (blockNet_depth_le_const _ _ _ T).trans (Nat.add_le_add (blockSorter_depth_le _)
+    (Nat.mul_le_mul_left T (runMerger_depth_le _ _ a l)))
 
 theorem halver_isEpsilonHalver (hp : p.Prime) (hp4 : p % 4 = 1) [Fact q.Prime] (hq4 : q % 4 = 1)
     (hpq : p ≠ q) {J a l T : ℕ} (hJ : 0 < J) (hl : p + 1 ≤ 2^l) (ha : J ≤ 2^a) {ε : ℚ}
     (hε : 0 < ε) (hε2 : ε ≤ 1 / 2)
     (hT : (4 * p / (p + 1) ^ 2) ^ T + 4 * ε * T * p / ((p + 1) * J) ≤ 4 * ε ^ 2) :
     IsEpsilonHalver (halver hp hp4 hpq J a l T hl ha) ε :=
-  blockNet_isEpsilonHalver hp hp4 hq4 hpq hJ (blockSorter_monotone hl ha)
-    (fun _ hv ↦ runMerger_monotone hl ha fun r s rs e ↦ hv r s rs (by
+  blockNet_isEpsilonHalver hp hp4 hq4 hpq hJ (blockSorter_monotone _)
+    (fun _ hv ↦ runMerger_monotone hl (Nat.mul_le_mul_left _ ha) fun r s rs e ↦ hv r s rs (by
       unfold rowPerm; exact congrArg _ (Fin.ext e))) hε hε2 T hT
 
 /-- The halver cut down to the window `[lo, lo + n)`, the rest padded: an `ε`-halver on `n` wires
@@ -84,8 +89,8 @@ theorem halver_window_isEpsilonHalver (hp : p.Prime) (hp4 : p % 4 = 1) [Fact q.P
     (hn : lo + n + lo = (p + 1) * J * (q + 1)) :
     IsEpsilonHalver ((halver hp hp4 hpq J a l T hl ha).window lo n) ε := by
   refine padNet_isEpsilonHalver (graph hp hp4 hpq) p.succ_pos hJ (portPerm hp hp4 hpq)
-    (fun _ _ ↦ rfl) (blockSorter_monotone hl ha)
-    (fun _ hv ↦ runMerger_monotone hl ha fun r s rs e ↦ hv r s rs (by
+    (fun _ _ ↦ rfl) (blockSorter_monotone _)
+    (fun _ hv ↦ runMerger_monotone hl (Nat.mul_le_mul_left _ ha) fun r s rs e ↦ hv r s rs (by
       unfold rowPerm; exact congrArg _ (Fin.ext e)))
     (spectralGap_graph_le hp hp4 hq4 hpq) (by exact_mod_cast hε)
     (by simpa using (Rat.cast_le (K := ℝ)).mpr hε2) T lo hA ?_ (h := (p + 1) / 2 * J) ?_ hn

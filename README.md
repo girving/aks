@@ -21,11 +21,11 @@ theorem network_sorts (n : ℕ) : (network n).Sorts
 
 /-- Our network has `O(log n)` depth -/
 theorem network_depth_le (n : ℕ) :
-    (network n).depth ≤ 3055 * Nat.clog 2 n
+    (network n).depth ≤ 2724 * Nat.clog 2 n
 
 /-- Our network has `O(n log n)` size -/
 theorem network_size_le (n : ℕ) :
-    (network n).size ≤ 1528 * n * Nat.clog 2 n
+    (network n).size ≤ 1362 * n * Nat.clog 2 n
 ```
 
 The size bound is `n/2` times the depth bound: each layer has at most `n/2` comparators.
@@ -77,6 +77,7 @@ The depth bound is `(network n).depth ≤ C · ⌈log₂ n⌉` where C is a comp
 5. **31 December 2026**: C = 21425 (parameters retuned for the new separator)
 6. **31 December 2026**: C = 3460 (separators made directly from one LPS block network)
 7. **31 December 2026**: C = 3055 (damped rounding in the separator's mixing argument)
+8. **31 December 2026**: C = 2724 (a different LPS degree in each merge round)
 
 The first constant came from **repeated graph squaring**: the MGG expander has spectral
 gap ≤ 5√2/8 ≈ 0.884, too weak for direct use as a halver, so we squared it 6 times,
@@ -138,6 +139,15 @@ once in the threshold row, once as a density shift. With both changes, `p = 241`
 rounds and runs of up to `2^16` wires give a network of depth `956` that is a
 `(γ, 3967/1000000)`-separator for every `γ ≥ 1/300`. With `A = 49/4` and `ν = 147/400` the bag
 tree takes `278/87 ≈ 3.20` stages per level: `⌈(278/87) · 956⌉ = 3055`.
+
+The eighth constant lets each merge round use its own LPS graph. Early rounds face a large
+deviation, so they use a high degree whose spectral bound `2√p/(p+1)` is small; later rounds
+only clean up and can use cheaper low degrees. A block no longer needs a multiple of every
+degree as its row count: row `r` takes edge `r mod (p + 1)`, the merger handles runs of unequal
+length, and the rounding error of a round grows only to `(p + 2)/(2R)` on `R` rows. With degrees
+`4094, 510, 62, 62` on up to `2^23` rows, one network has depth `903` and is a
+`(γ, 33245/10⁷)`-separator for every `γ ≥ 1/359`. With `A = 215/16` and `ν = 1679/5000` the bag
+tree takes `941/312 ≈ 3.02` stages per level: `⌈(941/312) · 903⌉ = 2724`.
 
 The halver's depth is all Batcher sorting and merging inside blocks: the expander's edges cost
 nothing, and the block size depends on `ε`, not on `n`.

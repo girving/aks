@@ -111,51 +111,63 @@ theorem blockRound_depth_le (net : ComparatorNetwork R) (U : Fin R → Equiv.Per
 
 /-! **Rounds** -/
 
-/-- The column of the row-`r` wire of each block at round `t`. -/
-def route (P : Fin R → Equiv.Perm (Fin N)) (t : ℕ) (r : Fin R) : Equiv.Perm (Fin N) := P r ^ t
+/-- The column of the row-`r` wire of each block at round `t`. Round `t + 1` reroutes the rows
+    of block `w` along `P t r`. -/
+def route (P : ℕ → Fin R → Equiv.Perm (Fin N)) : ℕ → Fin R → Equiv.Perm (Fin N)
+  | 0 => fun _ ↦ 1
+  | t + 1 => fun r ↦ route P t r * P t r
 
-theorem route_succ (P : Fin R → Equiv.Perm (Fin N)) (t : ℕ) (r : Fin R) (w : Fin N) :
-    route P (t + 1) r w = route P t r (P r w) := by
-  rw [route, route, pow_succ, Equiv.Perm.mul_apply]
+theorem route_succ (P : ℕ → Fin R → Equiv.Perm (Fin N)) (t : ℕ) (r : Fin R) (w : Fin N) :
+    route P (t + 1) r w = route P t r (P t r w) := rfl
 
-/-- Sort every block, then `T` times reroute and merge. -/
-def blockNet (sorter merger : ComparatorNetwork R) (P : Fin R → Equiv.Perm (Fin N)) :
-    ℕ → ComparatorNetwork (R * N)
+/-- Sort every block, then `T` times reroute and merge, with merger `merger t` and rerouting
+    `P t` in round `t + 1`. -/
+def blockNet (sorter : ComparatorNetwork R) (merger : ℕ → ComparatorNetwork R)
+    (P : ℕ → Fin R → Equiv.Perm (Fin N)) : ℕ → ComparatorNetwork (R * N)
   | 0 => blockRound sorter (route P 0)
   | T + 1 => ⟨(blockNet sorter merger P T).comparators ++
-      (blockRound merger (route P (T + 1))).comparators⟩
+      (blockRound (merger T) (route P (T + 1))).comparators⟩
 
-theorem blockNet_depth_le (sorter merger : ComparatorNetwork R) (P : Fin R → Equiv.Perm (Fin N))
-    (T : ℕ) : (blockNet sorter merger P T).depth ≤ sorter.depth + T * merger.depth := by
+theorem blockNet_depth_le (sorter : ComparatorNetwork R) (merger : ℕ → ComparatorNetwork R)
+    (P : ℕ → Fin R → Equiv.Perm (Fin N)) (T : ℕ) :
+    (blockNet sorter merger P T).depth ≤ sorter.depth + ∑ t ∈ range T, (merger t).depth := by
   induction T with
   | zero => simpa [blockNet] using blockRound_depth_le sorter _
   | succ T ih =>
-    have h := depth_append (blockNet sorter merger P T) (blockRound merger (route P (T + 1)))
-    have m := blockRound_depth_le merger (route P (T + 1))
-    rw [Nat.add_one_mul]
+    have h := depth_append (blockNet sorter merger P T) (blockRound (merger T) (route P (T + 1)))
+    have m := blockRound_depth_le (merger T) (route P (T + 1))
+    rw [sum_range_succ]
     exact h.trans (by omega)
+
+theorem blockNet_depth_le_const (sorter merger : ComparatorNetwork R)
+    (P : ℕ → Fin R → Equiv.Perm (Fin N)) (T : ℕ) :
+    (blockNet sorter (fun _ ↦ merger) P T).depth ≤ sorter.depth + T * merger.depth := by
+  have h := blockNet_depth_le sorter (fun _ ↦ merger) P T
+  rwa [sum_const, card_range, smul_eq_mul] at h
 
 /-- `net` sorts every 0-1 input whose rows with the same permutation are in order. -/
 def MergesRows (net : ComparatorNetwork R) (P : Fin R → Equiv.Perm (Fin N)) : Prop :=
   ∀ v : Fin R → Bool, (∀ r s, r ≤ s → P r = P s → v r ≤ v s) → Monotone (net.exec v)
 
-variable {sorter merger : ComparatorNetwork R} {P : Fin R → Equiv.Perm (Fin N)}
+variable {sorter : ComparatorNetwork R} {merger : ℕ → ComparatorNetwork R}
+  {P : ℕ → Fin R → Equiv.Perm (Fin N)}
 
 /-- Row `r` of block `w` after round `t`. -/
-def blockOut (sorter merger : ComparatorNetwork R) (P : Fin R → Equiv.Perm (Fin N))
+def blockOut (sorter : ComparatorNetwork R) (merger : ℕ → ComparatorNetwork R)
+    (P : ℕ → Fin R → Equiv.Perm (Fin N))
     (v : Fin (R * N) → Bool) (t : ℕ) (w : Fin N) (r : Fin R) : Bool :=
   (blockNet sorter merger P t).exec v (wire r (route P t r w))
 
 theorem blockOut_succ (v : Fin (R * N) → Bool) (t : ℕ) (w : Fin N) :
     blockOut sorter merger P v (t + 1) w =
-      merger.exec fun r ↦ blockOut sorter merger P v t (P r w) r := by
+      (merger t).exec fun r ↦ blockOut sorter merger P v t (P t r w) r := by
   funext r
   unfold blockOut
   rw [blockNet, ComparatorNetwork.exec_append, blockRound_exec]
   simp only [route_succ]
 
 theorem blockOut_monotone (hs : ∀ v : Fin R → Bool, Monotone (sorter.exec v))
-    (hm : MergesRows merger P) (v : Fin (R * N) → Bool) (t : ℕ) (w : Fin N) :
+    (hm : ∀ t, MergesRows (merger t) (P t)) (v : Fin (R * N) → Bool) (t : ℕ) (w : Fin N) :
     Monotone (blockOut sorter merger P v t w) := by
   induction t generalizing w with
   | zero =>
@@ -165,7 +177,7 @@ theorem blockOut_monotone (hs : ∀ v : Fin R → Bool, Monotone (sorter.exec v)
     exact hs _
   | succ t ih =>
     rw [blockOut_succ]
-    refine hm _ fun r s rs e ↦ ?_
+    refine hm t _ fun r s rs e ↦ ?_
     rw [e]
     exact ih _ rs
 
@@ -213,17 +225,18 @@ theorem countZeros_exec {n : ℕ} (net : ComparatorNetwork n) (v : Fin n → Boo
   omega
 
 /-- Zeros of block `w` after round `t`. -/
-def zeros (sorter merger : ComparatorNetwork R) (P : Fin R → Equiv.Perm (Fin N))
+def zeros (sorter : ComparatorNetwork R) (merger : ℕ → ComparatorNetwork R)
+    (P : ℕ → Fin R → Equiv.Perm (Fin N))
     (v : Fin (R * N) → Bool) (t : ℕ) (w : Fin N) : ℕ :=
   countZeros (blockOut sorter merger P v t w)
 
 /-- Block `w` takes row `r` from block `P r w`, which has a zero there if `r` is less than its
     number of zeros. -/
 theorem zeros_succ (hs : ∀ v : Fin R → Bool, Monotone (sorter.exec v))
-    (hm : MergesRows merger P) (v : Fin (R * N) → Bool) (t : ℕ) (w : Fin N) :
-    zeros sorter merger P v (t + 1) w = #{r | r.val < zeros sorter merger P v t (P r w)} := by
+    (hm : ∀ t, MergesRows (merger t) (P t)) (v : Fin (R * N) → Bool) (t : ℕ) (w : Fin N) :
+    zeros sorter merger P v (t + 1) w = #{r | r.val < zeros sorter merger P v t (P t r w)} := by
   rw [zeros, blockOut_succ, countZeros_exec, countZeros]
   exact congrArg card (filter_congr fun r _ ↦
-    (blockOut_monotone hs hm v t (P r w)).eq_false_iff_lt r)
+    (blockOut_monotone hs hm v t (P t r w)).eq_false_iff_lt r)
 
 end

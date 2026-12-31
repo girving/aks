@@ -30,30 +30,30 @@ theorem blockNet_zeros_pad_le (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < J)
       4 * ε ^ 2) {h : ℕ} (hh : D * J = 2 * h)
     (v : Fin (D * J * N) → Bool) (hv : ∀ x : Fin (D * J * N), x.val < lo → v x = false) {K : ℕ}
     (hKz : countZeros v = lo + K) (hK : 2 * K ≤ D * J * N) :
-    (#{x | N * h ≤ x.val ∧ (blockNet sorter merger (rowPerm hD P) T).exec v x = false} : ℝ) ≤
+    (#{x | N * h ≤ x.val ∧ (blockNet sorter (fun _ ↦ merger) (fun _ ↦ rowPerm hD P) T).exec v x = false} : ℝ) ≤
       ε * K := by
-  set z := zeros sorter merger (rowPerm hD P) v with hz
-  set a : ℕ → Fin N → ℕ := fun t w ↦ padRows (rowPerm hD P) lo t w (hA := hA) with ha
+  set z := zeros sorter (fun _ ↦ merger) (fun _ ↦ rowPerm hD P) v with hz
+  set a : ℕ → Fin N → ℕ := fun t w ↦ padRows (fun _ ↦ rowPerm hD P) lo t w (hA := hA) with ha
   have pv : Padded lo (D * J * N - lo) v := ⟨hv, fun x hx ↦ by have := x.isLt; omega⟩
   have total : ∀ t, ∑ w : Fin N, z t w = countZeros v := fun t ↦ by
-    rw [← countZeros_exec (blockNet sorter merger (rowPerm hD P) t) v, countZeros,
-      card_wire (route (rowPerm hD P) t)]
+    rw [← countZeros_exec (blockNet sorter (fun _ ↦ merger) (fun _ ↦ rowPerm hD P) t) v, countZeros,
+      card_wire (route (fun _ ↦ rowPerm hD P) t)]
     rfl
   have zle : ∀ t w, z t w ≤ D * J := fun t w ↦ countZeros_le _
   have haz : ∀ t w, a t w ≤ z t w := fun t w ↦ by
     simp only [ha]
-    rw [← padRows_eq_card (rowPerm hD P) lo t w hA, hz]
+    rw [← padRows_eq_card (fun _ ↦ rowPerm hD P) lo t w hA, hz]
     unfold zeros countZeros blockOut
     refine card_le_card fun r hr ↦ ?_
     simp only [mem_filter, mem_univ, true_and] at hr ⊢
-    exact (pv.exec (blockNet sorter merger (rowPerm hD P) t)).1 _ hr
+    exact (pv.exec (blockNet sorter (fun _ ↦ merger) (fun _ ↦ rowPerm hD P) t)).1 _ hr
   have sa : ∀ t, ∑ w, a t w = lo := fun t ↦ sum_padRows _ lo t hA hlo
   have sza : ∑ w, (z 0 w - a 0 w) = K := by
     rw [sum_tsub_distrib _ fun w _ ↦ haz 0 w, total, sa, hKz, Nat.add_sub_cancel_left]
   have ex := block_excess_pad_le G hD hJ hβ hε hε2 T (lo / N) hA (by exact_mod_cast hT)
     (Equiv.refl _) z a (zle 0) (haz 0) (fun w ↦ padRows_bounds _ lo 0 w _)
     (fun t w ↦ by
-      rw [hz, zeros_succ hs hm]
+      rw [hz, zeros_succ hs (fun _ ↦ hm)]
       simp only [rowPerm, hP]
       rfl)
     (fun t w ↦ by
@@ -67,17 +67,17 @@ theorem blockNet_zeros_pad_le (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < J)
     exact sum_congr rfl fun w _ ↦ (Nat.cast_sub (haz 0 w)).symm
   rw [cast] at ex
   refine le_trans (le_of_eq ?_) ex
-  rw [card_wire (route (rowPerm hD P) T)]
+  rw [card_wire (route (fun _ ↦ rowPerm hD P) T)]
   push_cast
   refine sum_congr rfl fun w _ ↦ ?_
-  have c : #{r : Fin (D * J) | N * h ≤ (wire r (route (rowPerm hD P) T r w)).val ∧
-      (blockNet sorter merger (rowPerm hD P) T).exec v (wire r (route (rowPerm hD P) T r w)) =
+  have c : #{r : Fin (D * J) | N * h ≤ (wire r (route (fun _ ↦ rowPerm hD P) T r w)).val ∧
+      (blockNet sorter (fun _ ↦ merger) (fun _ ↦ rowPerm hD P) T).exec v (wire r (route (fun _ ↦ rowPerm hD P) T r w)) =
         false} = z T w - h := by
-    have e : ∀ r : Fin (D * J), (N * h ≤ (wire r (route (rowPerm hD P) T r w)).val ∧
-        (blockNet sorter merger (rowPerm hD P) T).exec v (wire r (route (rowPerm hD P) T r w)) =
+    have e : ∀ r : Fin (D * J), (N * h ≤ (wire r (route (fun _ ↦ rowPerm hD P) T r w)).val ∧
+        (blockNet sorter (fun _ ↦ merger) (fun _ ↦ rowPerm hD P) T).exec v (wire r (route (fun _ ↦ rowPerm hD P) T r w)) =
           false) ↔ (h ≤ r.val ∧ r.val < z T w) := fun r ↦ by
       rw [le_wire]
-      exact and_congr_right fun _ ↦ (blockOut_monotone hs hm v T w).eq_false_iff_lt r
+      exact and_congr_right fun _ ↦ (blockOut_monotone hs (fun _ ↦ hm) v T w).eq_false_iff_lt r
     simp only [e]
     rw [← card_map Fin.valEmbedding, ← Nat.card_Ico]
     congr 1
@@ -120,34 +120,34 @@ theorem blockNet_ones_pad_le (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < J)
       4 * ε ^ 2) {h : ℕ} (hh : D * J = 2 * h)
     (v : Fin (D * J * N) → Bool) (hv : ∀ x : Fin (D * J * N), D * J * N - lo ≤ x.val → v x = true)
     {K : ℕ} (hKo : countOnes v = lo + K) (hK : 2 * K ≤ D * J * N) :
-    (#{x | x.val < N * h ∧ (blockNet sorter merger (rowPerm hD P) T).exec v x = true} : ℝ) ≤
+    (#{x | x.val < N * h ∧ (blockNet sorter (fun _ ↦ merger) (fun _ ↦ rowPerm hD P) T).exec v x = true} : ℝ) ≤
       ε * K := by
-  set z := zeros sorter merger (rowPerm hD P) v with hz
-  set b : ℕ → Fin N → ℕ := fun t w ↦ padRowsEnd (rowPerm hD P) lo t w (hA := hA) with hb
+  set z := zeros sorter (fun _ ↦ merger) (fun _ ↦ rowPerm hD P) v with hz
+  set b : ℕ → Fin N → ℕ := fun t w ↦ padRowsEnd (fun _ ↦ rowPerm hD P) lo t w (hA := hA) with hb
   have pv : Padded 0 (D * J * N - lo) v := ⟨fun x hx ↦ absurd hx (Nat.not_lt_zero _),
     fun x hx ↦ hv x (by omega)⟩
   have zle : ∀ t w, z t w ≤ D * J := fun t w ↦ countZeros_le _
   have out : ∀ t (r : Fin (D * J)) w,
-      (blockNet sorter merger (rowPerm hD P) t).exec v (wire r (route (rowPerm hD P) t r w)) =
+      (blockNet sorter (fun _ ↦ merger) (fun _ ↦ rowPerm hD P) t).exec v (wire r (route (fun _ ↦ rowPerm hD P) t r w)) =
         true ↔ z t w ≤ r.val := fun t r w ↦ by
     rw [← not_lt, ← Bool.not_eq_false]
-    exact not_congr ((blockOut_monotone hs hm v t w).eq_false_iff_lt r)
+    exact not_congr ((blockOut_monotone hs (fun _ ↦ hm) v t w).eq_false_iff_lt r)
   have ones : ∀ t w, #{r : Fin (D * J) | z t w ≤ r.val} = D * J - z t w := fun t w ↦ by
     have e := card_ge_sub (R := D * J) (D * J - z t w) (Nat.sub_le _ _)
     rwa [Nat.sub_sub_self (zle t w)] at e
   have total : ∀ t, ∑ w : Fin N, (D * J - z t w) = countOnes v := fun t ↦ by
-    rw [← network_preserves_countOnes (blockNet sorter merger (rowPerm hD P) t) v, countOnes,
-      card_wire (route (rowPerm hD P) t)]
+    rw [← network_preserves_countOnes (blockNet sorter (fun _ ↦ merger) (fun _ ↦ rowPerm hD P) t) v, countOnes,
+      card_wire (route (fun _ ↦ rowPerm hD P) t)]
     refine sum_congr rfl fun w _ ↦ ?_
     simp only [out]
     exact (ones t w).symm
   have hbo : ∀ t w, b t w ≤ D * J - z t w := fun t w ↦ by
     simp only [hb]
-    rw [← padRowsEnd_eq_card (rowPerm hD P) lo t w hA hlo, ← ones t w]
+    rw [← padRowsEnd_eq_card (fun _ ↦ rowPerm hD P) lo t w hA hlo, ← ones t w]
     refine card_le_card fun r hr ↦ ?_
     simp only [mem_filter, mem_univ, true_and] at hr ⊢
     rw [← out]
-    exact (pv.exec (blockNet sorter merger (rowPerm hD P) t)).2 _ (by omega)
+    exact (pv.exec (blockNet sorter (fun _ ↦ merger) (fun _ ↦ rowPerm hD P) t)).2 _ (by omega)
   have sb : ∀ t, ∑ w, b t w = lo := fun t ↦ sum_padRowsEnd _ lo t hA hlo
   have sob : ∑ w, (D * J - z 0 w - b 0 w) = K := by
     rw [sum_tsub_distrib _ fun w _ ↦ hbo 0 w, total, sb, hKo, Nat.add_sub_cancel_left]
@@ -158,7 +158,7 @@ theorem blockNet_ones_pad_le (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < J)
       have c := card_filter_add_card_filter_not (s := (univ : Finset (Fin (D * J))))
         fun r ↦ r.val < z t (rowPerm hD P r w)
       rw [card_univ, Fintype.card_fin] at c
-      rw [hz, zeros_succ hs hm, ← hz]
+      rw [hz, zeros_succ hs (fun _ ↦ hm), ← hz]
       refine (Nat.sub_eq_of_eq_add' c.symm).trans ?_
       have e : ∀ r : Fin (D * J), (¬r.val < z t (rowPerm hD P r w)) ↔
           D * J - (D * J - z t (rowPerm hD P r w)) ≤ r.val := fun r ↦ by
@@ -169,7 +169,7 @@ theorem blockNet_ones_pad_le (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < J)
     (fun t w ↦ by
       simp only [hb]
       rw [padRowsEnd_succ _ lo t w hA hlo,
-        card_rev (fun r ↦ padRowsEnd (rowPerm hD P) lo t (rowPerm hD P r w) (hA := hA))
+        card_rev (fun r ↦ padRowsEnd (fun _ ↦ rowPerm hD P) lo t (rowPerm hD P r w) (hA := hA))
           fun r ↦ (padRowsEnd_bounds _ lo t _ _).2.trans hA]
       simp only [rowPerm_rev, hP])
     (by rw [sob]; exact hK)
@@ -178,10 +178,10 @@ theorem blockNet_ones_pad_le (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < J)
     exact sum_congr rfl fun w _ ↦ (Nat.cast_sub (hbo 0 w)).symm
   rw [cast] at ex
   refine le_trans (le_of_eq ?_) ex
-  rw [card_wire (route (rowPerm hD P) T), Nat.cast_sum]
+  rw [card_wire (route (fun _ ↦ rowPerm hD P) T), Nat.cast_sum]
   refine sum_congr rfl fun w _ ↦ ?_
-  have c : #{r : Fin (D * J) | (wire r (route (rowPerm hD P) T r w)).val < N * h ∧
-      (blockNet sorter merger (rowPerm hD P) T).exec v (wire r (route (rowPerm hD P) T r w)) =
+  have c : #{r : Fin (D * J) | (wire r (route (fun _ ↦ rowPerm hD P) T r w)).val < N * h ∧
+      (blockNet sorter (fun _ ↦ merger) (fun _ ↦ rowPerm hD P) T).exec v (wire r (route (fun _ ↦ rowPerm hD P) T r w)) =
         true} = h - z T w := by
     simp only [out, ← not_le, le_wire]
     rw [← card_map Fin.valEmbedding, ← Nat.card_Ico]
@@ -238,9 +238,9 @@ theorem padNet_isEpsilonHalver (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < J)
     (hε2 : ε ≤ 1 / 2) (T lo : ℕ) (hA : lo / N + 1 ≤ D * J)
     (hT : β ^ (2 * T) + 4 * ε * T * (D + 1) / (D * J) + 8 * ε * ((lo / N : ℕ) + 1) / (D * J) ≤
       4 * ε ^ 2) {h : ℕ} (hh : D * J = 2 * h) {n : ℕ} (hn : lo + n + lo = D * J * N) :
-    IsEpsilonHalver ((blockNet sorter merger (rowPerm hD P) T).window lo n) ε := by
+    IsEpsilonHalver ((blockNet sorter (fun _ ↦ merger) (fun _ ↦ rowPerm hD P) T).window lo n) ε := by
   intro v
-  set B := blockNet sorter merger (rowPerm hD P) T
+  set B := blockNet sorter (fun _ ↦ merger) (fun _ ↦ rowPerm hD P) T
   have hle : lo + n ≤ D * J * N := by omega
   have hlo : lo ≤ D * J * N := by omega
   have hNh : D * J * N = 2 * (N * h) := by rw [hh]; ring

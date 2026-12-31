@@ -47,16 +47,16 @@ theorem wire_lt_iff (r : Fin R) (u : Fin N) (lo : ℕ) :
       omega
 
 /-- The number of padding rows of block `x` in round `t`. -/
-def padRows (P : Fin R → Equiv.Perm (Fin N)) (lo t : ℕ) (x : Fin N) (hA : lo / N < R) : ℕ :=
+def padRows (P : ℕ → Fin R → Equiv.Perm (Fin N)) (lo t : ℕ) (x : Fin N) (hA : lo / N < R) : ℕ :=
   if (route P t ⟨lo / N, hA⟩ x).val < lo % N then lo / N + 1 else lo / N
 
-theorem padRows_bounds (P : Fin R → Equiv.Perm (Fin N)) (lo t : ℕ) (x : Fin N) (hA : lo / N < R) :
+theorem padRows_bounds (P : ℕ → Fin R → Equiv.Perm (Fin N)) (lo t : ℕ) (x : Fin N) (hA : lo / N < R) :
     lo / N ≤ padRows P lo t x (hA := hA) ∧ padRows P lo t x (hA := hA) ≤ lo / N + 1 := by
   unfold padRows
   split_ifs <;> omega
 
 /-- Block `x` holds padding exactly in its top `padRows` rows. -/
-theorem pad_iff (P : Fin R → Equiv.Perm (Fin N)) (lo t : ℕ) (x : Fin N) (hA : lo / N < R)
+theorem pad_iff (P : ℕ → Fin R → Equiv.Perm (Fin N)) (lo t : ℕ) (x : Fin N) (hA : lo / N < R)
     (r : Fin R) : (wire r (route P t r x)).val < lo ↔ r.val < padRows P lo t x (hA := hA) := by
   rw [wire_lt_iff]
   unfold padRows
@@ -78,21 +78,21 @@ theorem pad_iff (P : Fin R → Equiv.Perm (Fin N)) (lo t : ℕ) (x : Fin N) (hA 
     · rw [ite_eq_right c] at a
       exact .inl a
 
-theorem padRows_eq_card (P : Fin R → Equiv.Perm (Fin N)) (lo t : ℕ) (x : Fin N)
+theorem padRows_eq_card (P : ℕ → Fin R → Equiv.Perm (Fin N)) (lo t : ℕ) (x : Fin N)
     (hA : lo / N + 1 ≤ R) :
     #{r : Fin R | (wire r (route P t r x)).val < lo} = padRows P lo t x (hA := hA) := by
   simp only [pad_iff P lo t x (Nat.lt_of_succ_le hA)]
   exact card_val_lt _ ((padRows_bounds P lo t x _).2.trans hA)
 
 /-- The padding follows the same rule as the zeros. -/
-theorem padRows_succ (P : Fin R → Equiv.Perm (Fin N)) (lo t : ℕ) (w : Fin N)
+theorem padRows_succ (P : ℕ → Fin R → Equiv.Perm (Fin N)) (lo t : ℕ) (w : Fin N)
     (hA : lo / N + 1 ≤ R) :
     padRows P lo (t + 1) w (hA := hA) =
-      #{r : Fin R | r.val < padRows P lo t (P r w) (hA := hA)} := by
+      #{r : Fin R | r.val < padRows P lo t (P t r w) (hA := hA)} := by
   rw [← padRows_eq_card P lo (t + 1) w hA]
   simp only [route_succ, pad_iff P lo t _ (Nat.lt_of_succ_le hA)]
 
-theorem sum_padRows (P : Fin R → Equiv.Perm (Fin N)) (lo t : ℕ) (hA : lo / N + 1 ≤ R)
+theorem sum_padRows (P : ℕ → Fin R → Equiv.Perm (Fin N)) (lo t : ℕ) (hA : lo / N + 1 ≤ R)
     (hlo : lo ≤ R * N) : ∑ w : Fin N, padRows P lo t w (hA := hA) = lo := by
   simp only [← padRows_eq_card P lo t _ hA]
   rw [← card_wire (route P t) (fun x ↦ x.val < lo)]
@@ -121,17 +121,17 @@ theorem wire_ge_iff (r : Fin R) (u : Fin N) (s : ℕ) (hs : s ≤ R * N) :
   omega
 
 /-- The number of padding rows at the bottom of block `x` in round `t`. -/
-def padRowsEnd (P : Fin R → Equiv.Perm (Fin N)) (s t : ℕ) (x : Fin N) (hA : s / N < R) : ℕ :=
+def padRowsEnd (P : ℕ → Fin R → Equiv.Perm (Fin N)) (s t : ℕ) (x : Fin N) (hA : s / N < R) : ℕ :=
   if (Fin.rev (route P t (Fin.rev ⟨s / N, hA⟩) x)).val < s % N then s / N + 1 else s / N
 
-theorem padRowsEnd_bounds (P : Fin R → Equiv.Perm (Fin N)) (s t : ℕ) (x : Fin N)
+theorem padRowsEnd_bounds (P : ℕ → Fin R → Equiv.Perm (Fin N)) (s t : ℕ) (x : Fin N)
     (hA : s / N < R) :
     s / N ≤ padRowsEnd P s t x (hA := hA) ∧ padRowsEnd P s t x (hA := hA) ≤ s / N + 1 := by
   unfold padRowsEnd
   split_ifs <;> omega
 
 /-- Block `x` holds end padding exactly in its bottom `padRowsEnd` rows. -/
-theorem padEnd_iff (P : Fin R → Equiv.Perm (Fin N)) (s t : ℕ) (x : Fin N) (hA : s / N < R)
+theorem padEnd_iff (P : ℕ → Fin R → Equiv.Perm (Fin N)) (s t : ℕ) (x : Fin N) (hA : s / N < R)
     (hs : s ≤ R * N) (r : Fin R) :
     R * N - s ≤ (wire r (route P t r x)).val ↔ R - padRowsEnd P s t x (hA := hA) ≤ r.val := by
   rw [wire_ge_iff r _ s hs, Fin.val_rev]
@@ -163,20 +163,20 @@ theorem card_ge_sub {R : ℕ} (a : ℕ) (ha : a ≤ R) : #{r : Fin R | R - a ≤
   simp only [mem_map, mem_filter, mem_univ, true_and, Fin.valEmbedding_apply, mem_Ico]
   exact ⟨by rintro ⟨r, hr, rfl⟩; exact ⟨hr, r.isLt⟩, fun hx ↦ ⟨⟨x, hx.2⟩, hx.1, rfl⟩⟩
 
-theorem padRowsEnd_eq_card (P : Fin R → Equiv.Perm (Fin N)) (s t : ℕ) (x : Fin N)
+theorem padRowsEnd_eq_card (P : ℕ → Fin R → Equiv.Perm (Fin N)) (s t : ℕ) (x : Fin N)
     (hA : s / N + 1 ≤ R) (hs : s ≤ R * N) :
     #{r : Fin R | R * N - s ≤ (wire r (route P t r x)).val} = padRowsEnd P s t x (hA := hA) := by
   simp only [padEnd_iff P s t x (Nat.lt_of_succ_le hA) hs]
   exact card_ge_sub _ ((padRowsEnd_bounds P s t x _).2.trans hA)
 
-theorem padRowsEnd_succ (P : Fin R → Equiv.Perm (Fin N)) (s t : ℕ) (w : Fin N)
+theorem padRowsEnd_succ (P : ℕ → Fin R → Equiv.Perm (Fin N)) (s t : ℕ) (w : Fin N)
     (hA : s / N + 1 ≤ R) (hs : s ≤ R * N) :
     padRowsEnd P s (t + 1) w (hA := hA) =
-      #{r : Fin R | R - padRowsEnd P s t (P r w) (hA := hA) ≤ r.val} := by
+      #{r : Fin R | R - padRowsEnd P s t (P t r w) (hA := hA) ≤ r.val} := by
   rw [← padRowsEnd_eq_card P s (t + 1) w hA hs]
   simp only [route_succ, padEnd_iff P s t _ (Nat.lt_of_succ_le hA) hs]
 
-theorem sum_padRowsEnd (P : Fin R → Equiv.Perm (Fin N)) (s t : ℕ) (hA : s / N + 1 ≤ R)
+theorem sum_padRowsEnd (P : ℕ → Fin R → Equiv.Perm (Fin N)) (s t : ℕ) (hA : s / N + 1 ≤ R)
     (hs : s ≤ R * N) : ∑ w : Fin N, padRowsEnd P s t w (hA := hA) = s := by
   simp only [← padRowsEnd_eq_card P s t _ hA hs]
   rw [← card_wire (route P t) (fun x ↦ R * N - s ≤ x.val)]

@@ -222,8 +222,7 @@ theorem parent_stranger_eq1_le (p : Params) (k : ℕ) (hk : 10 ≤ k)
     -- Items crossing midpoint ≤ ε·m (halver); C-native with rank < m ≤ max(0, d/2 - b).
     --
     -- PROOF STRATEGY (Seiferas 2009, Section 5):
-    -- The separator is an ε-halver (SeparatorFamily.isHalver), so by
-    -- halver_isSeparator_half it's a (1/2, ε)-separator.
+    -- The separator is also a (1/2, ε)-separator (`SepNets.isHalf`).
     --
     -- For S ⊆ toLeft (B is left child, lower interval):
     --   S has positions in [f, half_D) — the bottom half.
@@ -268,8 +267,7 @@ theorem parent_stranger_eq1_le (p : Params) (k : ℕ) (hk : 10 ≤ k)
         with hsep_local_def
       -- (1/2, ε)-separator via halver → separator bridge
       have hsep_half : IsSeparator sep_local (1/2 : ℝ) ↑p.ε :=
-        halver_isSeparator_half _ _ (by exact_mod_cast p.hε_pos.le)
-          (p.sep.isHalver γₑ (parent_regs.card / 2))
+        p.sep.isHalf γₑ (parent_regs.card / 2)
       -- perm_t1 = sep_local.exec u' on local coordinates
       have hexec_stage : perm_t1 = (stage p (stages p k t).value t).net.exec perm_t := by
         show (do let pl' ← stages p k t; stage p pl' t).net.exec perm₀ = _

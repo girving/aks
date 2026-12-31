@@ -25,7 +25,8 @@ structure SepNets (γ ε : ℚ) where
   /-- Size bound per wire pair for `γₑ ≥ γ`. -/
   sizeFactor : ℕ
   isSep : ∀ γₑ : ℚ, γₑ ≤ 1 / 2 → ∀ m, IsSeparator (net γₑ m) ↑γₑ ↑ε
-  isHalver : ∀ γₑ m, IsEpsilonHalver (net γₑ m) ↑ε
+  /-- Every separator also separates at `1/2`. -/
+  isHalf : ∀ γₑ m, IsSeparator (net γₑ m) (1 / 2) ↑ε
   depth_le : ∀ γₑ : ℚ, γ ≤ γₑ → ∀ m, (net γₑ m).depth ≤ depth
   size_le : ∀ γₑ : ℚ, γ ≤ γₑ → ∀ m, (net γₑ m).size ≤ m * sizeFactor
 
@@ -36,7 +37,8 @@ def chainNets (γ ε : ℚ) (hγ : 0 < γ) (hε : 0 < ε) : SepNets γ ε where
   depth := separatorDepth γ ε (sepLevels γ) hε
   sizeFactor := separatorSizeFactor γ ε (sepLevels γ) hε
   isSep γₑ h m := separatorNet_isSeparator γₑ ε (sepLevels γ) hε h m
-  isHalver γₑ m := separatorNet_isHalver γₑ ε (sepLevels γ) hε m
+  isHalf γₑ m := halver_isSeparator_half _ _ (by exact_mod_cast hε.le)
+    (separatorNet_isHalver γₑ ε (sepLevels γ) hε m)
   depth_le _ h m := separatorNet_depth_le hε h (one_lt_pow_sepLevels hγ) m
   size_le _ h m := separatorNet_size_le hε h (one_lt_pow_sepLevels hγ) m
 

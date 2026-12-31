@@ -30,6 +30,7 @@ constraints (`AKS/Bags/Params.lean`).
 | Retuned for the new separator: `γ = 1/255`, `L = 7`, 8 layers | 21425 |
 | Direct block separator (idea 5): one LPS block network per separator | **3460** |
 | Damped rounding and padding counted once in the separator's mixing argument | **3055** |
+| A different LPS degree in each merge round, on any row count | **2724** |
 
 Proved parameters: `A = 91/8, γ = 1/256, ε = 1/225, ν = 497/1250`, stages per level
 `sa/sb = 1223/361 ≈ 3.388` (`L = 3.38776`); `K = 8`, `ε₀ = 1/2025`; halver `LPS.cfg2025`:
@@ -146,7 +147,7 @@ Search: `scripts/constants/direct.py`.
 
 Done. Lean: `block_excess_le_gen` (`BlockMixing.lean`), the padded version
 (`BlockPadMixing.lean`), `blockNet_isSeparator` / `padNet_isSeparator` (`BlockSep.lean`,
-`BlockPadSep.lean`), `LPS.halver_window_isSeparator` (`LPSSep.lean`), and the size-fitted family
+`BlockPadSep.lean`), `LPS.halver_window_isSeparator` (`LPSSep.lean`, since generalized to `LPS.sepNet_window_isSeparator`), and the size-fitted family
 `LPS.SepCfg.nets : SepNets γmin ε` (`BlockFamily.lean`), which sorts below `γmin` and below the
 size threshold. The bag tree takes its separators from `Params.sep : SepNets γ ε`.
 
@@ -169,4 +170,23 @@ condition `(1+1/κ)Q² + (1+κ)B p(1−p) ≤ 4εp(c − δ − p) + 4ε²p²` i
 `G = 300, ε = 3967/10⁶, κ = 183/2500, p₀ = 1/600, βu = 1282991/10⁷, A = 49/4, ν = 147/400`,
 ratio `278/87`, `C = ⌈278 · 956 / 87⌉ = 3055` (float optimum ≈ 3054). Per-round degrees
 (`rust/search-rounds.rs`) model ≈ 2720 but need merges of runs of unequal length.
+
+## Per-round degrees (31 Dec 2026): 3055 → 2724
+
+Round `t` walks on the LPS graph of degree `p_t + 1` and merges `p_t + 1` runs; row `r` takes
+edge `r mod (p_t + 1)`, so the row count `R` need not be a multiple of any degree, and the
+merger (`AKS/Halver/BlockMerge.lean`) pads runs of unequal length. Rounding per round is
+`(p_t + 2)/(2R)`; the damped sum is `Q = Σ_{k<T−1} δ_k Π_{s>k} β_s` (`AKS/Separator/Damped.lean`).
+Fitting: `q` the next prime `1 (mod 4)` after `m / H`, `R = ⌈2m/(q+1)⌉ ≤ 2H`, and
+`R ≥ Rlo = ⌊128 X₀ H / (65 X₀ + 64)⌋` (`AKS/Separator/BlockFamily.lean`). The condition is checked
+once at `Rlo` and `γmin (1 − 1/Rlo)` and holds at every larger `R` and threshold
+(`SepCond.toDamped`).
+
+Search: `rust/search-multi.rs` over first-sort widths `c` and degree sequences (58 s), best
+`c = 23`, primes `4093, 509, 61, 61`, `l = 12, 9, 6, 6`, `a = c − l`, depth `903`. Exact
+parameters: `rust/search-damped.rs 4094 23 4093:12:11 509:9:14 61:6:17 61:6:17` (0.5 s):
+`H = 4063232, Rlo = 7999517, X₀ = 4094` (above every round prime), small sizes sorted on
+`2^35` wires (depth `630 ≤ 903`); `γ = 1/359, ε = 33245/10⁷, κ = 4818/10⁴, p₀ = 1/718`,
+`A = 215/16, ν = 1679/5000`, ratio `941/312`, `C = ⌈941 · 903 / 312⌉ = 2724` (float optimum
+≈ 2722). Size constant `2724/2 = 1362`.
 

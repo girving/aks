@@ -150,6 +150,6 @@ theorem seiferasNetwork_size_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (hd : 6 �
     nlinarith
   exact Nat.le_of_mul_le_mul_left key hb
 
-theorem seiferasParams_sepSizeFactor : seiferasParams.sepSizeFactor = 956 := by decide +kernel
+theorem seiferasParams_sepSizeFactor : seiferasParams.sepSizeFactor = 903 := by decide +kernel
 
 end

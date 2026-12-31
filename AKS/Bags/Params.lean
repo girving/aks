@@ -84,15 +84,15 @@ structure Params where
   /-- `ν^sa · (2A)^sb ≤ 1`, i.e. `sa / sb ≥ log_{1/ν}(2A)`. -/
   hsf : ν ^ sa * (2 * A) ^ sb ≤ 1
 
-/-- Concrete parameters, tuned for depth (`scripts/constants/search.py`, `docs/constants.md`).
-    `γ = 1/255` is just above `1/256`, so separators use `sepLevels γ = 7` prefix/suffix levels
-    (`8` halver layers), and `ε = 8/2025` gives each halver `ε₀ = 1/2025`. Seiferas (2009, p.6)
-    uses `γ = 1/100, ε = 1/100, ν = 13/20, A = 10`. -/
+/-- Concrete parameters, tuned for depth (`rust/search-damped.rs`, `docs/constants.md`): the
+    LPS block separators of `LPS.sepCfg` (depth `903`, `γmin = 1/359`, `ε = 33245/10⁷`), and
+    `941/312` stages per level. Seiferas (2009, p.6) uses `γ = 1/100, ε = 1/100, ν = 13/20,
+    A = 10`. -/
 def seiferasParams : Params where
-  γ := 1 / 300
-  ε := 3967 / 1000000
-  ν := 147 / 400
-  A := 49 / 4
+  γ := 1 / 359
+  ε := 33245 / 10000000
+  ν := 1679 / 5000
+  A := 215 / 16
   hγ_pos := by decide +kernel
   hγ_half := by decide +kernel
   hε_pos := by decide +kernel
@@ -106,8 +106,8 @@ def seiferasParams : Params where
   hC4_eq1 := by decide +kernel
   hC_bound := by decide +kernel
   hleaf := by decide +kernel
-  sa := 278
-  sb := 87
+  sa := 941
+  sb := 312
   hsb := by decide +kernel
   hsf := by decide +kernel
   sep := LPS.sepCfg.nets
