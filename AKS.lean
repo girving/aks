@@ -24,6 +24,12 @@ import AKS.Uniform.RestrictFamily
 import AKS.Uniform.Commute
 import AKS.Uniform.CommuteNet
 import AKS.Uniform.CommuteUnion
+import AKS.Uniform.Lib
+import AKS.Uniform.Xor
+import AKS.Uniform.Bitonic
+import AKS.Uniform.BitonicMath
+import AKS.Uniform.BitonicProg
+import AKS.Uniform.BitonicFamily
 import AKS.Sort.Shrink
 import AKS.Sort.Perm
 import AKS.Sort.Displaced
