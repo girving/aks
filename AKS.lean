@@ -50,6 +50,10 @@ import AKS.Uniform.SorterFamily
 import AKS.Uniform.LPSPort
 import AKS.Uniform.LPSRoute
 import AKS.Uniform.LPSRouteCost
+import AKS.Uniform.NextPrime
+import AKS.Uniform.NextPrimeScan
+import AKS.Uniform.NextPrimeCost
+import AKS.Uniform.TrialDivision
 import AKS.Sort.Shrink
 import AKS.Sort.Perm
 import AKS.Sort.Displaced
