@@ -70,6 +70,9 @@ import AKS.Uniform.BagTablesCost
 import AKS.Uniform.BagStagesCost
 import AKS.Uniform.BagCardCost
 import AKS.Uniform.BagCardCost2
+import AKS.Uniform.Recode
+import AKS.Uniform.Ite
+import AKS.Uniform.SepAll
 import AKS.Sort.Shrink
 import AKS.Sort.Perm
 import AKS.Sort.Displaced
