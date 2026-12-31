@@ -9,6 +9,10 @@ import AKS.Sort.Defs
 import AKS.Sort.Monotone
 import AKS.Sort.ZeroOne
 import AKS.Sort.Depth
+import AKS.Uniform.Prog
+import AKS.Uniform.Size
+import AKS.Uniform.Layered
+import AKS.Uniform.Append
 import AKS.Sort.Shrink
 import AKS.Sort.Perm
 import AKS.Sort.Displaced

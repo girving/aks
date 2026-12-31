@@ -193,6 +193,14 @@ All definitions validated by Rust simulation (`rust/test-bags.rs`).
 3. **`Sizes.lean`** — `bagCard` recurrence, `bagCard_eq_card` (sizes match recurrence), `bagCard_le_capacity`, `bagCard_root_even`.
 4. **`Strange.lean`** — `stranger_bound` (main theorem: j-strangers ≤ γ·ε^(j-1)·cap). Proved by induction on stage number. Sorry'd: `parent_stranger_j2_le`, `parent_stranger_eq1_le` (separator-quality bridge).
 
+### `AKS/Uniform/` — Uniformity: Partners by a Polylog-Cost Program
+Toward showing the network is explicit and uniform: one fixed program computes, from `n`, a wire and a layer, that wire's partner, at cost polylog in `n`. Each component gets its own `Family` so components can be swapped independently.
+1. **`Prog.lean`** — `Expr`, `Prog` (assignment, sequencing, conditionals, loops with counts evaluated once, calls of fixed subprograms on a fresh store), `Prog.run` with bit cost (`+ - < =` cost operand bit lengths, `* / %` their product), `CostLe`.
+2. **`Size.lean`** — `Prog.size_eval_le`: every computed value's bit length is at most the inputs' plus the cost, so composite cost proofs bound intermediate values by costs.
+3. **`Layered.lean`** — `Layer` (a symmetric partner function), `Layered` with `depth_le` (depth ≤ number of layers, via `depth_le_of_decomposition`), and `Family wires N enc`: partner and depth programs with explicit constants `c (b + 1)^d`.
+4. **`Append.lean`** — `Family.append`: sequential composition.
+Plan: more combinators (disjoint parallel union, `scatterEmbed`, cut-down), then the leaf networks, separators (conditional on a next-prime program; primes `q ≡ 5 mod 8` so `√−1 = ±2^((q−1)/4)`), and the bag tree (each bag's registers are ≤ 3 intervals whose offsets are additive in the bits of the bag index; `rust/bag-regs.rs`).
+
 ### Data flow
 ```
 Misc/Fin.lean → Graph/Regular.lean → Graph/Square.lean ─────→ ZigZag/Expanders.lean
