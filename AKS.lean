@@ -47,6 +47,10 @@ import AKS.Uniform.RunsCost4
 import AKS.Uniform.RunsFamily
 import AKS.Uniform.Extend
 import AKS.Uniform.SorterFamily
+import AKS.Uniform.NextPrime
+import AKS.Uniform.NextPrimeScan
+import AKS.Uniform.NextPrimeCost
+import AKS.Uniform.TrialDivision
 import AKS.Sort.Shrink
 import AKS.Sort.Perm
 import AKS.Sort.Displaced
