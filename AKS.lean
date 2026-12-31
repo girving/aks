@@ -54,6 +54,8 @@ import AKS.Uniform.NextPrime
 import AKS.Uniform.NextPrimeScan
 import AKS.Uniform.NextPrimeCost
 import AKS.Uniform.TrialDivision
+import AKS.Uniform.Window
+import AKS.Uniform.WindowFamily
 import AKS.Sort.Shrink
 import AKS.Sort.Perm
 import AKS.Sort.Displaced
