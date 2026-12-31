@@ -11,8 +11,9 @@ module
   3. reject a divisor `a ∈ [2, r]`, `a < n`;
   4. check `(X + a)^n ≡ X^n + a (mod X^r − 1, n)` for `1 ≤ a ≤ r` (`PolyId`).
 
-  `aks_correct`: given `AKSCore`, the main theorem of AKS (2004, Section 4) — a hypothesis, not
-  formalized here — `n ≥ 2` is prime iff it passes 1, 3 and 4, for any `r ≥ 2` with `OrdOK n r`.
+  `aks_correct`: given `AKSCore`, the main theorem of AKS (2004, Section 4) — stated here, proved
+  in `AKSCore.lean` — `n ≥ 2` is prime iff it passes 1, 3 and 4, for any `r ≥ 2` with
+  `OrdOK n r`.
 -/
 
 public import Mathlib.NumberTheory.Chebyshev
@@ -47,8 +48,8 @@ def SmallDiv (n r : ℕ) : Prop := ∃ a, 2 ≤ a ∧ a ≤ r ∧ a < n ∧ a �
     Theorem 4.1 showing that `n` is a power of a prime), in the form used here: if every prime
     factor of `n` exceeds `r`, `ord_r(n) > size(n)²`, and the identities hold for `1 ≤ a ≤ r`,
     then `n` is a prime power. It follows from AKS: `size n > log₂ n`, and their
-    `ℓ = ⌊√φ(r) log₂ n⌋` is `< φ(r) ≤ r < p` since `φ(r) ≥ ord_r(n) > log₂² n`. Not formalized:
-    a hypothesis, see `docs/aks-primality.md`. -/
+    `ℓ = ⌊√φ(r) log₂ n⌋` is `< φ(r) ≤ r < p` since `φ(r) ≥ ord_r(n) > log₂² n`. Proved as
+    `aksCore` (`AKSCore.lean`); see `docs/aks-primality.md`. -/
 structure AKSCore : Prop where
   prime_pow : ∀ n r : ℕ, 2 ≤ n → 2 ≤ r → OrdOK n r → (∀ q, q.Prime → q ∣ n → r < q) →
     (∀ a, 1 ≤ a → a ≤ r → PolyId n r a) → ∃ p k, p.Prime ∧ n = p ^ k

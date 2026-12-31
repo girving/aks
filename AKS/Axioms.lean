@@ -17,8 +17,11 @@ import AKS.Uniform.Top
 /-- info: 'network_size_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms network_size_le
 
-/-! **Uniformity** (`AKS/Uniform/Top.lean`): the assumptions `PrimalityProg` and `CramerFiveMod8`
-are hypotheses of the statements, not axioms. -/
+/-! **Uniformity** (`AKS/Uniform/Top.lean`): the assumption `Cramer5Mod8` (and, for the
+witnesses, `PrimalityProg`) is a hypothesis of the statements, not an axiom. -/
+
+/-- info: 'Uniform.aksCore' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Uniform.aksCore
 
 /-- info: 'Uniform.topFamily' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Uniform.topFamily

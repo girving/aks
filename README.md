@@ -30,23 +30,20 @@ theorem network_size_le (n : ℕ) :
 
 The size bound is `n/2` times the depth bound: each layer has at most `n/2` comparators.
 
-The sorting network is a computable `def`. Conditional on a Cramér-type conjecture and fast
-primality testing, the network is also uniform: a single polylog-time program takes `n`, a wire
-`w`, and a layer `t` to its comparator partner (`AKS/Uniform/`).
+The sorting network is a computable `def`. Conditional on a Cramér-type conjecture, the network
+is also uniform: a single polylog-time program takes `n`, a wire `w`, and a layer `t` to its
+comparator partner (`AKS/Uniform/`).
 
 ```lean
 /-- One program computes each wire's partner at polylog cost, in at most 2095 ⌈log₂ n⌉ layers -/
-theorem network_isUniform (pr : PrimalityProg) (hg : CramerFiveMod8) :
+theorem network_isUniform (hg : Cramer5Mod8) :
     IsUniform network (fun n ↦ 2095 * Nat.clog 2 n)
 ```
 
-The two assumptions are about computing the network quickly, not about which network it is: the
+The assumption is about computing the network quickly, not about which network it is: the
 uniform network is the same `network n`, up to swapping comparators on disjoint wires.
-
-- `PrimalityProg`: a primality test at polylog cost. This is true by Agrawal, Kayal and Saxena
-  (2004); `aksPrimality` builds one from their main theorem, which is not yet formalised.
-- `CramerFiveMod8`: above every `n ≥ 7362` there is a prime `≡ 5 (mod 8)` within `4 b²`, where
-  `b` is the bit length of `n`. This is a Cramér-type conjecture, checked to `10¹²`.
+`Cramer5Mod8` says that above every `n ≥ 7362` there is a prime `≡ 5 (mod 8)` within `4 b²`,
+where `b` is the bit length of `n`. This is a Cramér-type conjecture, checked to `10¹²`.
 
 The program is in a cost model where `+`, `−`, comparisons and bit length cost the operands' bit
 lengths and `×`, `/`, `mod` the product of them.
@@ -203,9 +200,8 @@ There are several paths to improving the constant:
 
 Other extensions:
 
-- Making the uniformity result unconditional: formalising the main theorem of the AKS primality
-  test, and replacing the Cramér-type gap conjecture by a provable one (GRH gives gaps of order
-  `√n log n`, too long for a polylog scan)
+- Making the uniformity result unconditional: replacing the Cramér-type gap conjecture by a
+  provable one (GRH gives gaps of order `√n log n`, too long for a polylog scan)
 
 ## Directory structure
 

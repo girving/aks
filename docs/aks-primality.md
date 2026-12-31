@@ -111,4 +111,17 @@ The `ℕ[X]` helpers stay computable for the sorry gate: `lowP`, `redP` are buil
 support (`mkP`), and `toQ` is a bare `Quot.mk` of `mapZ` (`toQ_def` gives the `AdjoinRoot.mk`
 form).
 
-Phase 8 remains: `AKSCore` (`AKS/Uniform/AKSSpec.lean`).
+Phase 8 is done too: `aksCore : AKSCore` (`AKS/Uniform/AKSCore.lean`), so
+`aksPrimalityProg := aksPrimality aksCore` is a `PrimalityProg` with no hypothesis. The proof is
+far shorter than planned (about 300 lines, `AKSIntro.lean`, `AKSField.lean`, `AKSCore.lean`):
+
+- Introspection by evaluation at `r`-th roots of unity in a field `K` of characteristic `p`
+  (Lenstra's form): `(η + a)^m = η^m + a` for all `η^r = 1`. No quotient ring `F_p[X]/(h)`, no
+  cyclotomic factorization: `K = CyclotomicField r (ZMod p)` has a primitive `r`-th root `ζ`.
+  `n/p` is introspective because the Frobenius is injective in a field.
+- Subsets, not multisets: all `a < r` are available (the test checks every `a ≤ r`), so the
+  `2^(t−1)` products over subsets of `{0, …, t − 2}` already beat `n^⌊√t⌋ < 2^(size(n)⌊√t⌋)`,
+  using `t > size(n)²`. Distinct subsets give distinct polynomials by a root at `−a`, no unique
+  factorization.
+- Upper bound: two of the `(⌊√t⌋ + 1)² > t` numbers `(n/p)^i p^j` agree mod `r`; unless `n` is
+  a power of `p` they differ, and all values are roots of `Y^{m₁} − Y^{m₂}`.

@@ -11,25 +11,23 @@ module
   `topDepthProg`, which returns the number of layers (`topDepthProg_spec`); costs at most
   `topC (b + 1)^topD`.
 
-  Two assumptions, neither formalized here:
-  - `PrimalityProg`: a primality test at polylog cost. True by Agrawal, Kayal, Saxena,
-    *PRIMES is in P* (2004); `aksPrimality` (`AKSTop.lean`) builds one from the paper's main
-    theorem, `AKSCore`, which is not formalized.
-  - `CramerFiveMod8`: above every `n ≥ 7362` there is a prime `≡ 5 (mod 8)` within `4 b²`,
-    `b` the bit length of `n`. A Cramér-type conjecture, checked to `10^12`
-    (`rust/prime-gaps-5mod8.rs`).
-  Both are used only to compute the primes of the block separators (`NextPrime.lean`).
+  The witnesses take any `PrimalityProg` (a primality test at polylog cost); the theorem uses
+  `aksPrimalityProg`, the AKS test, proved correct (`AKSCore.lean`). One assumption remains:
+  `Cramer5Mod8`: above every `n ≥ 7362` there is a prime `≡ 5 (mod 8)` within `4 b²`, `b` the
+  bit length of `n`. A Cramér-type conjecture, checked to `10^12` (`rust/prime-gaps-5mod8.rs`),
+  used only to compute the primes of the block separators (`NextPrime.lean`).
 -/
 
 public import AKS.Uniform.SeiferasLayers
 public import AKS.Uniform.NextPrimeCost
 public import AKS.Uniform.IsUniform
+public import AKS.Uniform.AKSCore
 
 @[expose] public section
 
 namespace Uniform
 
-variable (pr : PrimalityProg) (hg : CramerFiveMod8)
+variable (pr : PrimalityProg) (hg : Cramer5Mod8)
 
 /-- The next-prime program built from the two assumptions. -/
 def topPrime : NextPrimeProg := pr.nextPrimeProg hg
@@ -92,12 +90,11 @@ end Uniform
     wires, a layered network of at most `2095 ⌈log₂ n⌉` layers whose partners one fixed program
     computes from `[n, w, τ]` at cost polylog in `n` and `τ` (`Uniform.IsUniform`; witnesses
     `Uniform.topLayered`, `Uniform.topProg`, `Uniform.topDepthProg`, `Uniform.topC`,
-    `Uniform.topD`). Two assumptions: `PrimalityProg`, a polylog-cost primality test (true by
-    Agrawal–Kayal–Saxena (2004); `aksPrimality` in `AKSTop.lean` builds one from the paper's main
-    theorem `AKSCore`, not formalized), and `CramerFiveMod8`, a Cramér-type gap bound for primes
-    `≡ 5 (mod 8)` (checked to `10^12`). -/
-theorem network_isUniform (pr : Uniform.PrimalityProg) (hg : Uniform.CramerFiveMod8) :
+    `Uniform.topD`, at `Uniform.aksPrimalityProg`, the AKS primality test). One assumption:
+    `Cramer5Mod8`, a Cramér-type gap bound for primes `≡ 5 (mod 8)` (checked to `10^12`). -/
+theorem network_isUniform (hg : Uniform.Cramer5Mod8) :
     Uniform.IsUniform network (fun n ↦ 2095 * Nat.clog 2 n) :=
+  let pr := Uniform.aksPrimalityProg
   ⟨Uniform.topLayered pr hg, Uniform.topProg pr hg, Uniform.topDepthProg pr hg, Uniform.topC pr hg,
     Uniform.topD pr hg, Uniform.topLayered_equiv pr hg, Uniform.topLayered_length_le pr hg,
     Uniform.topProg_spec pr hg, Uniform.topDepthProg_spec pr hg⟩

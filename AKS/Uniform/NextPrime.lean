@@ -4,14 +4,13 @@ module
 
   The block separators use the prime `PrimeGap.nextPrime n hn` (`AKS/PrimeGap/GapGRH.lean`):
   the least prime `p ≡ 5 (mod 8)` with `n < p` and `64 p ≤ 65 n`. Computing it at polylog cost
-  needs two inputs we do not formalize, kept apart:
+  needs two inputs, kept apart:
 
-  - `PrimalityProg`: a primality test at polylog cost. The uniformity results assume this whole
-    structure. It is true (Agrawal, Kayal, Saxena, *PRIMES is in P* (2004)): `aksPrimality`
-    (`AKSTop.lean`) builds one from `AKSCore`, the paper's main theorem (Section 4), which is
-    not formalized.
+  - `PrimalityProg`: a primality test at polylog cost. `aksPrimalityProg` (`AKSCore.lean`) is
+    one: the test of Agrawal, Kayal, Saxena, *PRIMES is in P* (2004), with its main theorem
+    (Section 4) proved.
   - `SmallGaps C e`: a gap bound, purely number-theoretic: above every `n ≥ 7362` there is a
-    prime `≡ 5 (mod 8)` within `C b^e`, `b` the bit length of `n`. `CramerFiveMod8` is
+    prime `≡ 5 (mod 8)` within `C b^e`, `b` the bit length of `n`. `Cramer5Mod8` is
     `SmallGaps 4 2`: Cramér's conjecture for the class `5 mod 8`. Unproved (GRH gives gaps of
     order `√n log n` only).
 
@@ -53,7 +52,7 @@ def SmallGaps (C e : ℕ) : Prop :=
     4 ln² n` in one class mod `8` (Granville's refinement: about `4.49 ln² n`), and
     `4 b² ≥ 4 log₂² n ≈ 8.3 ln² n`. Checked to `10^12` by `rust/prime-gaps-5mod8.rs`: the
     largest ratio of the gap to `b²` is `1.436` (`n = 373256076437`, gap `2184`), `3.08 ln² n`. -/
-def CramerFiveMod8 : Prop := SmallGaps 4 2
+def Cramer5Mod8 : Prop := SmallGaps 4 2
 
 /-- `q` is the least prime `≡ 5 (mod 8)` above `n`. -/
 def IsNextPrime (n q : ℕ) : Prop :=

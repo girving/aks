@@ -386,9 +386,9 @@ const PROOF_DATA = {
     { id: "network_size_le", file: "AKS/Seiferas.lean", line: 70, status: "proved", kind: "theorem",
       sig: "network_size_le (n : ℕ) :\n  2 * (network n).size ≤ n * (seiferasParams.depth * Nat.clog 2 n)",
       desc: "Size bound: O(n log n) derived from depth bound via size_le_half_n_mul_depth." },
-    { id: "network_isUniform", file: "AKS/Uniform/Top.lean", line: 99, status: "proved", kind: "theorem", milestone: true,
-      sig: "network_isUniform (pr : PrimalityProg) (hg : CramerFiveMod8) :\n  Uniform.IsUniform network (fun n ↦ 2095 * Nat.clog 2 n)",
-      desc: "Uniformity: network n is, up to swapping comparators on disjoint wires, a layered network of at most 2095 ⌈log₂ n⌉ layers (the depth bound; no padding waste) whose partners one fixed program computes from [n, w, τ] at cost polylog in n and τ (and the number of layers from [n]). Assumes a polylog primality test (true by Agrawal–Kayal–Saxena 2004; AKSCore not formalized) and CramerFiveMod8 (checked to 10^12)." },
+    { id: "network_isUniform", file: "AKS/Uniform/Top.lean", line: 95, status: "proved", kind: "theorem", milestone: true,
+      sig: "network_isUniform (hg : Cramer5Mod8) :\n  Uniform.IsUniform network (fun n ↦ 2095 * Nat.clog 2 n)",
+      desc: "Uniformity: network n is, up to swapping comparators on disjoint wires, a layered network of at most 2095 ⌈log₂ n⌉ layers (the depth bound; no padding waste) whose partners one fixed program computes from [n, w, τ] at cost polylog in n and τ (and the number of layers from [n]). Uses the AKS primality test (main theorem aksCore proved); assumes Cramer5Mod8 (checked to 10^12)." },
 
     // ── Separator/Defs.lean (Paterson/Seiferas path, parallel to Tree/) ──
     { id: "SepInitial", file: "AKS/Separator/Defs.lean", line: 33, status: "definition", kind: "def",

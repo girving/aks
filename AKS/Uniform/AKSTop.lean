@@ -8,8 +8,8 @@ module
   divisors (`smallDivProg`), and check the identities (`polyCheckProg`).
 
   `aksPrimality core : PrimalityProg` discharges the primality hypothesis of `NextPrime.lean`,
-  given `core : AKSCore`, the main theorem of AKS (2004, Section 4), which is not formalized
-  here (`AKSSpec.lean`). The cost is `c (b + 1)^d` with `d = 5 · depth + 20`: loops run at most
+  given `core : AKSCore`, the main theorem of AKS (2004, Section 4), proved in `AKSCore.lean`
+  (`aksCore`; `aksPrimalityProg`). The cost is `c (b + 1)^d` with `d = 5 · depth + 20`: loops run at most
   `K = 3 (s^5 + 7) + 2 s + 1` times and values stay below `2^S`, `S = O(s^10)`, `s = size n`
   (`cost_le_of_fuel'`).
 -/
