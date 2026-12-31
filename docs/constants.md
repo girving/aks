@@ -194,3 +194,32 @@ parameters: `rust/search-damped.rs 4094 23 4093:12:11 509:9:14 61:6:17 61:6:17` 
 `A = 215/16, ν = 1679/5000`, ratio `941/312`, `C = ⌈941 · 903 / 312⌉ = 2724` (float optimum
 ≈ 2722). Size constant `2724/2 = 1362`.
 
+## Bag-tree slack (31 Dec 2026)
+
+`rust/bag-slack.rs 4094 23 4093:12:11 509:9:14 61:6:17 61:6:17` re-optimizes `γ` (with the
+separator's least `ε`) and `A` after removing one constraint or term at a time (base `C ≈ 2722`):
+
+| Removed | C | Note |
+|---|---|---|
+| `hleaf` alone | −1.6% | `hC3` binds next |
+| odd items in `hC3` (`5/(2A)` → `1/(2A)`) and `hleaf` | **−29%** (≈ 1930) | half of them: −17% |
+| `2γεA` (children's 2-strangers) | −7.7% | paper term, tight given the invariant |
+| `2γεA/(1−(2εA)²)` (strangers in C's subtree) | −7.9% | paper term, tight given the invariant |
+| `γ/A` (D-strangers in the deficit) | −4.6% | not in the paper; see below |
+| `ε/(2A)` (halving errors) | −3.6% | paper term |
+| second `1/(8A³−2A)` (parity) | −2.6% | not in the paper |
+
+**Capacity has the most slack.** Bag sizes do not depend on the input (`bagCard p k t l`), so
+`bagCard ≤ capacity` is arithmetic on a recurrence. `rust/bag-sizes.rs G A` simulates it: the
+least `ν` that keeps it for `k ∈ [10, 40]` is about `4γA + 1/(2A) + 0.1/A` (e.g. `0.20` at the
+current `γ = 1/359, A = 13.4`, where `hC3` and `hleaf` demand `0.336`). The proof charges `+2`
+odd items per bag (two children each kicking up a middle item) against `cap ≥ A`, i.e. `2/A`,
+and `hleaf` covers leaf children. Odd counts are common (about a third of nonempty bags), so
+evenness is not the reason; the worst bags never combine odd children with a full parent.
+Routes: a sharper invariant for the recurrence, or a network change that avoids odd kicks.
+
+**`γ/A` is a correction to the paper.** Seiferas bounds the C-natives sent to B by
+`(c − d/2)⁺` plus halving errors. With `s_high` strangers above D's interval, C-natives occupy
+ranks down to `d/2 − (c + s_high − d/2)`, so even a perfect separator sends `c + s_high − d/2`
+of them to B. The Lean proof charges all of D's strangers, `≤ γ cap/A`.
+
