@@ -62,6 +62,9 @@ import AKS.Uniform.Window
 import AKS.Uniform.WindowFamily
 import AKS.Uniform.SepFit
 import AKS.Uniform.SepFitCost
+import AKS.Uniform.Recode
+import AKS.Uniform.Ite
+import AKS.Uniform.SepAll
 import AKS.Sort.Shrink
 import AKS.Sort.Perm
 import AKS.Sort.Displaced
