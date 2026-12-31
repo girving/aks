@@ -248,3 +248,23 @@ degree sequences again (`rust/search-multi.rs`) finds at best ≈ 2079, under 1%
 ranks down to `d/2 − (c + s_high − d/2)`, so even a perfect separator sends `c + s_high − d/2`
 of them to B. The Lean proof charges all of D's strangers, `≤ γ cap/A`.
 
+
+## Separator depth 903 (31 Dec 2026)
+
+`903 = 23·24/2` (block sort) `+ 210 + 171 + 123 + 123` (merge rounds of degrees
+`4094, 510, 62, 62`). The `ε²` wall: `quad1` needs `Πβ_t ≈ 2ε√γ`, and each round's Ramanujan bound
+`2√p/(p+1)` loses a factor `2`, so `Σ log₂ p_t ≈ 2 log₂(1/Πβ) + 2T`; most of the depth is
+`c · Σ l_t` (`759` of `903`).
+
+**Early rounds on row groups (`rust/search-groups.rs`): under 1%.** Sorting `2^c` rows is sorting
+groups and then merging them, so round `t` can run on groups of `2^(c − j_t)` rows (`j_t`
+nonincreasing, last `0`) at the same total sorting cost, saving `l_t j_t` levels at `2^j_t` times
+the rounding error. Damping (`Q`) contracts early errors, but the plain shift `Δ` for small
+densities (`p ≤ p₀` in `excess_damped_le`) does not, which caps the groups at `j ≤ 2`: best
+`C ≈ 2083` (groups `2^j = [1, 1, 1, 0]`, depth `876`) against `2094`; with `c = 24, 25` or other
+degree sequences it does not beat whole blocks at `c = 23` either.
+
+**Balancing instead of merging** (intermediate rounds only need balanced label classes): a
+comparator on 0/1 values is a balancer, but balancing arbitrary 0/1 contents over `D` classes to
+within `±1` seems as hard as sorting; sorting rows of the run matrix (`l(l+1)/2`) leaves class
+imbalance up to the spread of the incoming runs, which is large in early rounds.

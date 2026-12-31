@@ -124,7 +124,7 @@ fn joint(args: &[String]) {
     for &(p, _, a) in &rounds { rhi = rhi.min((p + 1) << a); }
     let rlo = 128 * x0 * (rhi / 2) / (65 * x0 + 64);
     let s = (c * (c + 1) / 2 + rounds.iter().map(|&(_, l, a)| l * a + l * (l + 1) / 2).sum::<u64>()) as f64;
-    let sp = sep::Sep { p: rounds.iter().map(|r| r.0 as f64).collect(), rlo: rlo as f64 };
+    let sp = sep::Sep { p: rounds.iter().map(|r| r.0 as f64).collect(), rlo: rlo as f64, grp: vec![] };
     let beta: Vec<f64> = (0..sp.t()).map(|t| sp.beta(t)).collect();
     let run = |d: &str| {
         let mut b = (f64::INFINITY, 0.0, 0.0, 0.0);

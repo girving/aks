@@ -42,7 +42,7 @@ fn main() {
     let mut cb = 0u64;
     while (1u64 << cb) < 2 * x0 * h { cb += 1; }
     for &(p, l, _) in &rounds { assert!(p + 1 <= 1 << l && p < x0, "bad round {p}"); }
-    let cfg = Sep { p: rounds.iter().map(|r| r.0 as f64).collect(), rlo: rlo as f64 };
+    let cfg = Sep { p: rounds.iter().map(|r| r.0 as f64).collect(), rlo: rlo as f64, grp: vec![] };
     let beta: Vec<f64> = (0..cfg.t()).map(|t| cfg.beta(t)).collect();
     let bu: Vec<f64> = beta.iter().map(|b| ((b * 1e7).ceil() + 1.0) / 1e7).collect();
     let mut best = (f64::INFINITY, 0u64, 0.0, 0.0);

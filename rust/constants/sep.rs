@@ -7,13 +7,16 @@ use num_rational::BigRational;
 use num_traits::{One, Signed};
 use super::bag::q;
 
-pub struct Sep { pub p: Vec<f64>, pub rlo: f64 }
+/// `grp[t]`: round `t` runs on groups of `rows / grp[t]` rows (empty: every round on whole blocks).
+pub struct Sep { pub p: Vec<f64>, pub rlo: f64, pub grp: Vec<f64> }
 
 impl Sep {
     pub fn t(&self) -> usize { self.p.len() }
     pub fn b(&self) -> f64 { self.p.iter().map(|&p| 4.0 * p / (p + 1.0).powi(2)).product() }
     pub fn beta(&self, t: usize) -> f64 { 2.0 * self.p[t].sqrt() / (self.p[t] + 1.0) }
-    pub fn dl(&self, t: usize) -> f64 { (self.p[t] + 2.0) / (2.0 * self.rlo) }
+    pub fn dl(&self, t: usize) -> f64 {
+        (self.p[t] + 2.0) / (2.0 * self.rlo) * self.grp.get(t).copied().unwrap_or(1.0)
+    }
     pub fn delta(&self) -> f64 { (0..self.t()).map(|t| self.dl(t)).sum() }
     pub fn dlast(&self) -> f64 { self.dl(self.t() - 1) }
     pub fn sg(&self) -> f64 { 2.0 / self.rlo }
