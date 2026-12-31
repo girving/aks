@@ -461,11 +461,11 @@ theorem seiferasNetwork_depth_le (p : Params) (k : ℕ) (hk : 10 ≤ k) (hS : 6 
 
 /-- The exact value of `seiferasParams.depth`: `⌈(1300/383) · 8 · 789⌉`, i.e. `1300/383` stages
     per level, each of `8` halver layers of depth `789` (`ε₀ = 1/2025`). -/
-theorem seiferasParams_depth_eq : seiferasParams.depth = 3460 := by decide +kernel
+theorem seiferasParams_depth_eq : seiferasParams.depth = 3055 := by decide +kernel
 
 theorem seiferasParams_stageDepth : 6 ≤ stageDepth seiferasParams := by decide +kernel
 
 /-- Concrete bound on `seiferasParams.depth` -/
-theorem seiferasParams_depth_le : seiferasParams.depth ≤ 3460 := seiferasParams_depth_eq.le
+theorem seiferasParams_depth_le : seiferasParams.depth ≤ 3055 := seiferasParams_depth_eq.le
 
 end

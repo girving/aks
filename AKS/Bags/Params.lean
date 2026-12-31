@@ -89,10 +89,10 @@ structure Params where
     (`8` halver layers), and `ε = 8/2025` gives each halver `ε₀ = 1/2025`. Seiferas (2009, p.6)
     uses `γ = 1/100, ε = 1/100, ν = 13/20, A = 10`. -/
 def seiferasParams : Params where
-  γ := 1 / 342
-  ε := 347 / 100000
-  ν := 689 / 2000
-  A := 209 / 16
+  γ := 1 / 300
+  ε := 3967 / 1000000
+  ν := 147 / 400
+  A := 49 / 4
   hγ_pos := by decide +kernel
   hγ_half := by decide +kernel
   hε_pos := by decide +kernel
@@ -106,8 +106,8 @@ def seiferasParams : Params where
   hC4_eq1 := by decide +kernel
   hC_bound := by decide +kernel
   hleaf := by decide +kernel
-  sa := 297
-  sb := 97
+  sa := 278
+  sb := 87
   hsb := by decide +kernel
   hsf := by decide +kernel
   sep := LPS.sepCfg.nets

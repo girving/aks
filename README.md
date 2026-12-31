@@ -21,11 +21,11 @@ theorem network_sorts (n : ℕ) : (network n).Sorts
 
 /-- Our network has `O(log n)` depth -/
 theorem network_depth_le (n : ℕ) :
-    (network n).depth ≤ 3460 * Nat.clog 2 n
+    (network n).depth ≤ 3055 * Nat.clog 2 n
 
 /-- Our network has `O(n log n)` size -/
 theorem network_size_le (n : ℕ) :
-    (network n).size ≤ 1730 * n * Nat.clog 2 n
+    (network n).size ≤ 1528 * n * Nat.clog 2 n
 ```
 
 The size bound is `n/2` times the depth bound: each layer has at most `n/2` comparators.
@@ -76,6 +76,7 @@ The depth bound is `(network n).depth ≤ C · ⌈log₂ n⌉` where C is a comp
 4. **31 December 2026**: C = 24057 (separators with disjoint prefix and suffix halvers)
 5. **31 December 2026**: C = 21425 (parameters retuned for the new separator)
 6. **31 December 2026**: C = 3460 (separators made directly from one LPS block network)
+7. **31 December 2026**: C = 3055 (damped rounding in the separator's mixing argument)
 
 The first constant came from **repeated graph squaring**: the MGG expander has spectral
 gap ≤ 5√2/8 ≈ 0.884, too weak for direct use as a halver, so we squared it 6 times,
@@ -125,6 +126,18 @@ With `p = 241`, `4` merge rounds and runs of up to `2^19` wires, one network has
 and is a `(γ, 347/100000)`-separator for every `γ ≥ 1/342`. With `A = 209/16` and
 `ν = 689/2000` the bag tree takes `297/97 ≈ 3.06` stages per level:
 `⌈(297/97) · 1130⌉ = 3460`.
+
+The seventh constant sharpens the separator's mixing argument in two ways. Each merge round
+rounds a block's density by up to `δ ≈ D / (2 D J)`, and the old bound added these up as a shift
+`T δ`. But the rounding errors sum to zero, since the network only moves zeros around, so the
+walk contracts each round's error by every later round: in `ℓ²` they add up to only
+`δ (β + β² + …)`, with just the last round's `δ` left as a shift. Small densities, where the
+`ℓ²` bound does not shrink, keep the old bound; in between, the condition is a convex quadratic
+in the density, so it is checked at its two ends. Second, the padding rows were charged twice:
+once in the threshold row, once as a density shift. With both changes, `p = 241`, `4` merge
+rounds and runs of up to `2^16` wires give a network of depth `956` that is a
+`(γ, 3967/1000000)`-separator for every `γ ≥ 1/300`. With `A = 49/4` and `ν = 147/400` the bag
+tree takes `278/87 ≈ 3.20` stages per level: `⌈(278/87) · 956⌉ = 3055`.
 
 The halver's depth is all Batcher sorting and merging inside blocks: the expander's edges cost
 nothing, and the block size depends on `ε`, not on `n`.

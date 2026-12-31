@@ -4,7 +4,7 @@ module
 
   The block separator on `D * J * N` wires, cut down to `n` real wires between `lo` wires of `⊥`
   padding at the start and `lo` of `⊤` padding at the end: `AKS/Halver/BlockPadHalver.lean` with
-  the mixing bound taken at threshold `γ` (`block_excess_pad_le_gen`).
+  the mixing bound with damped rounding (`block_excess_pad_damped`).
 
   Key results:
   - `blockNet_zeros_pad_le_gen`, `blockNet_ones_pad_le_gen`: few real zeros (ones) beyond a
@@ -13,7 +13,7 @@ module
 -/
 
 public import AKS.Halver.BlockPadHalver
-public import AKS.Separator.BlockPadMixing
+public import AKS.Separator.BlockDamped
 public import AKS.Separator.BlockSep
 
 @[expose] public section
@@ -26,11 +26,10 @@ variable {N D J : ℕ} {sorter merger : ComparatorNetwork (D * J)}
 theorem blockNet_zeros_pad_le_gen (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < J)
     (P : Fin D → Equiv.Perm (Fin N)) (hP : ∀ i v, P i v = G.neighbor v i)
     (hs : ∀ v : Fin (D * J) → Bool, Monotone (sorter.exec v))
-    (hm : MergesRows merger (rowPerm hD P)) {β ε γ σ : ℝ} (hβ : spectralGap G ≤ β) (hε : 0 < ε)
-    (hε2 : ε ≤ 1 / 2) (hγ0 : 0 < γ) (hγ2 : γ ≤ 1 / 2) (hσ : 0 ≤ σ) (T lo : ℕ)
-    (hA : lo / N + 1 ≤ D * J) (hlo : lo ≤ D * J * N)
-    (hT : (1 - γ) * β ^ (2 * T) + 2 * ε * T * (D + 1) / (D * J) +
-      4 * ε * ((lo / N : ℕ) + 1) / (D * J) + 4 * ε * σ ≤ 4 * ε ^ 2 * γ) {h : ℕ} (hh : (γ - σ) * (D * J) ≤ h)
+    (hm : MergesRows merger (rowPerm hD P)) {β ε δ c γ p₀ κ Q : ℝ} (hβ : spectralGap G ≤ β)
+    (hε : 0 < ε) (hδ : (D + 1) / (2 * (D * J)) ≤ δ) (T lo : ℕ)
+    (hA : lo / N + 1 ≤ D * J) (hlo : lo ≤ D * J * N) (H : DampedCond β ε δ c γ p₀ κ Q T) {h : ℕ}
+    (hh : c * (D * J) + ((lo / N : ℕ) + 1) ≤ h)
     (v : Fin (D * J * N) → Bool) (hv : ∀ x : Fin (D * J * N), x.val < lo → v x = false) {K : ℕ}
     (hKz : countZeros v = lo + K) (hK : (K : ℝ) ≤ γ * (D * J * N)) :
     (#{x | N * h ≤ x.val ∧ (blockNet sorter merger (rowPerm hD P) T).exec v x = false} : ℝ) ≤
@@ -53,8 +52,8 @@ theorem blockNet_zeros_pad_le_gen (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < 
   have sa : ∀ t, ∑ w, a t w = lo := fun t ↦ sum_padRows _ lo t hA hlo
   have sza : ∑ w, (z 0 w - a 0 w) = K := by
     rw [sum_tsub_distrib _ fun w _ ↦ haz 0 w, total, sa, hKz, Nat.add_sub_cancel_left]
-  have ex := block_excess_pad_le_gen G hD hJ hβ hε hε2 hγ0 hγ2 hσ T (lo / N) hA (by exact_mod_cast hT)
-    (Equiv.refl _) z a (zle 0) (haz 0) (fun w ↦ padRows_bounds _ lo 0 w _)
+  have ex := block_excess_pad_damped G hD hJ hβ hε hδ T (lo / N) hA H
+    (Equiv.refl _) z a zle (haz 0) (fun w ↦ padRows_bounds _ lo 0 w _)
     (fun t w ↦ by
       rw [hz, zeros_succ hs hm]
       simp only [rowPerm, hP]
@@ -64,6 +63,7 @@ theorem blockNet_zeros_pad_le_gen (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < 
       rw [padRows_succ _ lo t w hA]
       simp only [rowPerm, hP]
       rfl)
+    (fun t ↦ (total t).trans (total 0).symm) (fun t ↦ (sa t).trans (sa 0).symm)
     (by
       have : (∑ w : Fin N, ((z 0 w : ℝ) - a 0 w)) = K := by
         rw [← sza, Nat.cast_sum]
@@ -106,11 +106,10 @@ theorem blockNet_zeros_pad_le_gen (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < 
 theorem blockNet_ones_pad_le_gen (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < J)
     (P : Fin D → Equiv.Perm (Fin N)) (hP : ∀ i v, P i v = G.neighbor v i)
     (hs : ∀ v : Fin (D * J) → Bool, Monotone (sorter.exec v))
-    (hm : MergesRows merger (rowPerm hD P)) {β ε γ σ : ℝ} (hβ : spectralGap G ≤ β) (hε : 0 < ε)
-    (hε2 : ε ≤ 1 / 2) (hγ0 : 0 < γ) (hγ2 : γ ≤ 1 / 2) (hσ : 0 ≤ σ) (T lo : ℕ)
-    (hA : lo / N + 1 ≤ D * J) (hlo : lo ≤ D * J * N)
-    (hT : (1 - γ) * β ^ (2 * T) + 2 * ε * T * (D + 1) / (D * J) +
-      4 * ε * ((lo / N : ℕ) + 1) / (D * J) + 4 * ε * σ ≤ 4 * ε ^ 2 * γ) {h : ℕ} (hh : (h : ℝ) ≤ (1 - (γ - σ)) * (D * J)) (hhR : h ≤ D * J)
+    (hm : MergesRows merger (rowPerm hD P)) {β ε δ c γ p₀ κ Q : ℝ} (hβ : spectralGap G ≤ β)
+    (hε : 0 < ε) (hδ : (D + 1) / (2 * (D * J)) ≤ δ) (T lo : ℕ)
+    (hA : lo / N + 1 ≤ D * J) (hlo : lo ≤ D * J * N) (H : DampedCond β ε δ c γ p₀ κ Q T) {h : ℕ}
+    (hh : (h : ℝ) + (c * (D * J) + ((lo / N : ℕ) + 1)) ≤ D * J) (hhR : h ≤ D * J)
     (v : Fin (D * J * N) → Bool) (hv : ∀ x : Fin (D * J * N), D * J * N - lo ≤ x.val → v x = true)
     {K : ℕ} (hKo : countOnes v = lo + K) (hK : (K : ℝ) ≤ γ * (D * J * N)) :
     (#{x | x.val < N * h ∧ (blockNet sorter merger (rowPerm hD P) T).exec v x = true} : ℝ) ≤
@@ -144,8 +143,8 @@ theorem blockNet_ones_pad_le_gen (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < J
   have sb : ∀ t, ∑ w, b t w = lo := fun t ↦ sum_padRowsEnd _ lo t hA hlo
   have sob : ∑ w, (D * J - z 0 w - b 0 w) = K := by
     rw [sum_tsub_distrib _ fun w _ ↦ hbo 0 w, total, sb, hKo, Nat.add_sub_cancel_left]
-  have ex := block_excess_pad_le_gen G hD hJ hβ hε hε2 hγ0 hγ2 hσ T (lo / N) hA (by exact_mod_cast hT)
-    Fin.revPerm (fun t w ↦ D * J - z t w) b (fun w ↦ Nat.sub_le _ _) (hbo 0)
+  have ex := block_excess_pad_damped G hD hJ hβ hε hδ T (lo / N) hA H
+    Fin.revPerm (fun t w ↦ D * J - z t w) b (fun t w ↦ Nat.sub_le _ _) (hbo 0)
     (fun w ↦ padRowsEnd_bounds _ lo 0 w _)
     (fun t w ↦ by
       have c := card_filter_add_card_filter_not (s := (univ : Finset (Fin (D * J))))
@@ -165,6 +164,7 @@ theorem blockNet_ones_pad_le_gen (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < J
         card_rev (fun r ↦ padRowsEnd (rowPerm hD P) lo t (rowPerm hD P r w) (hA := hA))
           fun r ↦ (padRowsEnd_bounds _ lo t _ _).2.trans hA]
       simp only [rowPerm_rev, hP])
+    (fun t ↦ (total t).trans (total 0).symm) (fun t ↦ (sb t).trans (sb 0).symm)
     (by
       have : (∑ w : Fin N, (((D * J - z 0 w : ℕ) : ℝ) - b 0 w)) = K := by
         rw [← sob, Nat.cast_sum]
@@ -204,13 +204,12 @@ theorem blockNet_ones_pad_le_gen (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < J
 theorem padNet_isSeparator (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < J)
     (P : Fin D → Equiv.Perm (Fin N)) (hP : ∀ i v, P i v = G.neighbor v i)
     (hs : ∀ v : Fin (D * J) → Bool, Monotone (sorter.exec v))
-    (hm : MergesRows merger (rowPerm hD P)) {β ε γ γb σ : ℝ} (hβ : spectralGap G ≤ β)
-    (hε : 0 < ε) (hε2 : ε ≤ 1 / 2) (hγb0 : 0 < γb) (hγb2 : γb ≤ 1 / 2) (hσ : 0 ≤ σ)
-    (T lo : ℕ) (hA : lo / N + 1 ≤ D * J)
-    (hT : (1 - γb) * β ^ (2 * T) + 2 * ε * T * (D + 1) / (D * J) +
-      4 * ε * ((lo / N : ℕ) + 1) / (D * J) + 4 * ε * σ ≤ 4 * ε ^ 2 * γb)
+    (hm : MergesRows merger (rowPerm hD P)) {β ε δ c γ γb p₀ κ Q : ℝ}
+    (hβ : spectralGap G ≤ β) (hε : 0 < ε) (hδ : (D + 1) / (2 * (D * J)) ≤ δ)
+    (T lo : ℕ) (hA : lo / N + 1 ≤ D * J) (H : DampedCond β ε δ c γb p₀ κ Q T)
     {n : ℕ} (hn : lo + n + lo = D * J * N) (hγb : γ * n ≤ γb * (D * J * N))
-    {h : ℕ} (hh : (γb - σ) * (D * J) ≤ h) (hhR : h ≤ D * J) (hhn : N * h ≤ lo + ⌊γ * n⌋₊) :
+    {h : ℕ} (hh : c * (D * J) + ((lo / N : ℕ) + 1) ≤ h) (hhR : h ≤ D * J)
+    (hhn : N * h ≤ lo + ⌊γ * n⌋₊) :
     IsSeparator ((blockNet sorter merger (rowPerm hD P) T).window lo n) γ ε := by
   intro v
   set B := blockNet sorter merger (rowPerm hD P) T
@@ -271,7 +270,7 @@ theorem padNet_isSeparator (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < J)
       simp only [mem_filter, mem_range]
       omega
     set V : Fin (D * J * N) → Bool := padBool lo n (g ∘ v)
-    have b := blockNet_zeros_pad_le_gen G hD hJ P hP hs hm hβ hε hε2 hγb0 hγb2 hσ T lo hA hlo hT
+    have b := blockNet_zeros_pad_le_gen G hD hJ P hP hs hm hβ hε hδ T lo hA hlo H
       hh V (padBool_padded lo _).1 (K := k) (by rw [countZeros_padBool hle, zk])
       (hK γ' hγ' hγ'γ)
     refine le_trans (Nat.cast_le.mpr (card_le_card_of_injOn (windowWire lo hle) ?_
@@ -300,9 +299,9 @@ theorem padNet_isSeparator (G : RegularGraph N D) (hD : 0 < D) (hJ : 0 < J)
       rw [this, Nat.card_Ico]
       omega
     set V : Fin (D * J * N) → Bool := padBool lo n (g ∘ v)
-    have hh' : ((D * J - h : ℕ) : ℝ) ≤ (1 - (γb - σ)) * (D * J) := by
+    have hh' : ((D * J - h : ℕ) : ℝ) + (c * (D * J) + ((lo / N : ℕ) + 1)) ≤ D * J := by
       rw [Nat.cast_sub hhR]; push_cast; linarith
-    have b := blockNet_ones_pad_le_gen G hD hJ P hP hs hm hβ hε hε2 hγb0 hγb2 hσ T lo hA hlo hT
+    have b := blockNet_ones_pad_le_gen G hD hJ P hP hs hm hβ hε hδ T lo hA hlo H
       hh' (Nat.sub_le _ _) V (fun x hx ↦ (padBool_padded lo _).2 x (by omega)) (K := k)
       (by rw [countOnes_padBool hle, ok]; omega) (hK γ' hγ' hγ'γ)
     refine le_trans (Nat.cast_le.mpr (card_le_card_of_injOn (windowWire lo hle) ?_

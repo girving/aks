@@ -29,6 +29,7 @@ constraints (`AKS/Bags/Params.lean`).
 | Separator with disjoint prefix and suffix halvers (10 → L + 1 = 9 layers) | 24057 |
 | Retuned for the new separator: `γ = 1/255`, `L = 7`, 8 layers | 21425 |
 | Direct block separator (idea 5): one LPS block network per separator | **3460** |
+| Damped rounding and padding counted once in the separator's mixing argument | **3055** |
 
 Proved parameters: `A = 91/8, γ = 1/256, ε = 1/225, ν = 497/1250`, stages per level
 `sa/sb = 1223/361 ≈ 3.388` (`L = 3.38776`); `K = 8`, `ε₀ = 1/2025`; halver `LPS.cfg2025`:
@@ -155,4 +156,17 @@ with `exact_near`). Optimum `p = 241, T = 4, a = 19, l = 8`, `Jlo = 516017`, dep
 `C = ⌈297 · 1130 / 97⌉ = 3460` (float optimum ≈ 3459). Runner-ups: `p = 509, T = 4, a = 21`
 (≈ 3465) and `a = 20` (≈ 3472). Size constant `⌈1130 · 297 / 97⌉ = 3460`: the block network's
 size is only bounded by `n/2` times its depth.
+
+## Damped rounding (31 Dec 2026): 3460 → 3055
+
+Rounding errors per round have mean zero (zeros are conserved), so in `ℓ²` they are contracted by
+the later rounds: deviation `≤ β^T √(p(1−p)) + Q`, `Q = δ (β + … + β^{T−1})`, plus the last
+round's `δ` as a shift (`AKS/Separator/Damped.lean`). The `ℓ²` bound on the rounding does not
+scale with the density `p`, so densities below `p₀` use the plain bound; on `[p₀, γ]` the
+condition `(1+1/κ)Q² + (1+κ)B p(1−p) ≤ 4εp(c − δ − p) + 4ε²p²` is a convex quadratic in `p`
+(AM-GM with `κ`), checked at both ends. The padding is counted only in the threshold row
+(`σ = 2/R`, not `(A+1)/R`). Search: `rust/search-damped.rs 241 4 16 8` (0.5 s):
+`G = 300, ε = 3967/10⁶, κ = 183/2500, p₀ = 1/600, βu = 1282991/10⁷, A = 49/4, ν = 147/400`,
+ratio `278/87`, `C = ⌈278 · 956 / 87⌉ = 3055` (float optimum ≈ 3054). Per-round degrees
+(`rust/search-rounds.rs`) model ≈ 2720 but need merges of runs of unequal length.
 
